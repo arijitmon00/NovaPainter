@@ -14,6 +14,7 @@ class VulkanViewport final : public QVulkanWindow
 public:
     VulkanViewport();
     void setModel(const nova::import::ModelData& model);
+    void setMaterial(float metallic, float roughness) noexcept;
     bool copyModel(std::vector<float>& vertices, std::vector<std::uint32_t>& indices,
                    std::uint64_t& revision) const;
 
@@ -37,6 +38,8 @@ private:
     float m_zoom = 1.0f;
     float m_panX = 0.0f;
     float m_panY = 0.0f;
+    float m_metallic = 0.0f;
+    float m_roughness = 0.5f;
     mutable QMutex m_modelMutex;
     std::vector<float> m_vertices;
     std::vector<std::uint32_t> m_indices;
