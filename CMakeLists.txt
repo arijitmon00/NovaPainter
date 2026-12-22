@@ -15,14 +15,18 @@ target_compile_features(nova_uv_core PUBLIC cxx_std_20)
 
 if(NOVA_WITH_XATLAS)
     include(FetchContent)
-    set(XATLAS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(xatlas
         GIT_REPOSITORY https://github.com/jpcy/xatlas.git
-        GIT_TAG master
-        GIT_SHALLOW TRUE)
+        GIT_TAG f700c7790aaa030e794b52ba7791a05c085faf0c)
+    # Upstream xatlas currently has no top-level CMakeLists.txt. Populate its
+    # source tree and build the documented standalone xatlas.cpp implementation.
     FetchContent_MakeAvailable(xatlas)
+    add_library(nova_xatlas STATIC ${xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp)
+    target_include_directories(nova_xatlas PUBLIC ${xatlas_SOURCE_DIR}/source/xatlas)
+    target_compile_features(nova_xatlas PUBLIC cxx_std_11)
+    set_target_properties(nova_xatlas PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_sources(nova_uv_core PRIVATE src/uv/xatlas_unwrap.cpp)
-    target_link_libraries(nova_uv_core PUBLIC xatlas)
+    target_link_libraries(nova_uv_core PUBLIC nova_xatlas)
     target_compile_definitions(nova_uv_core PUBLIC NOVA_WITH_XATLAS=1)
 endif()
 
