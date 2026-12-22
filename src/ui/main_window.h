@@ -8,6 +8,7 @@
 
 class QPlainTextEdit;
 class QTreeWidget;
+class QTreeWidgetItem;
 class QLabel;
 class QDoubleSpinBox;
 class QPushButton;
