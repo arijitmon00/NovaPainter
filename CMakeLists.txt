@@ -43,14 +43,38 @@ endif()
 
 if(NOVA_BUILD_APP)
     set(CMAKE_AUTOMOC ON)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Widgets)\n    find_package(Vulkan REQUIRED)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Widgets)
+    find_package(Vulkan REQUIRED)
+    find_program(GLSLC_EXECUTABLE NAMES glslc HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/Bin32")
+    if(NOT GLSLC_EXECUTABLE)
+        message(FATAL_ERROR "glslc was not found. Install the Vulkan SDK and ensure its Bin folder is on PATH.")
+    endif()
+
+    set(NOVA_SHADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+    file(MAKE_DIRECTORY "${NOVA_SHADER_DIR}")
+    foreach(shader viewport.vert viewport.frag)
+        add_custom_command(
+            OUTPUT "${NOVA_SHADER_DIR}/${shader}.spv"
+            COMMAND "${GLSLC_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}"
+                    -o "${NOVA_SHADER_DIR}/${shader}.spv"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}"
+            VERBATIM)
+        list(APPEND NOVA_SHADER_BINARIES "${NOVA_SHADER_DIR}/${shader}.spv")
+    endforeach()
+    add_custom_target(nova_shaders DEPENDS ${NOVA_SHADER_BINARIES})
+
     add_executable(nova_painter
         src/app/main.cpp
         src/app/main_window.h
         src/app/main_window.cpp
         src/app/viewport_placeholder.h
-        src/app/viewport_placeholder.cpp\n        src/render/vulkan_viewport.h\n        src/render/vulkan_viewport.cpp)
+        src/app/viewport_placeholder.cpp
+        src/render/vulkan_viewport.h
+        src/render/vulkan_viewport.cpp)
+    add_dependencies(nova_painter nova_shaders)
     target_compile_features(nova_painter PRIVATE cxx_std_20)
+    target_compile_definitions(nova_painter PRIVATE
+        NOVA_SHADER_DIR="${NOVA_SHADER_DIR}")
     target_link_libraries(nova_painter PRIVATE Qt6::Gui Qt6::Widgets Vulkan::Vulkan)
 endif()
 
