@@ -3,6 +3,8 @@
 #include "viewport_placeholder.h"
 
 #include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -76,6 +78,28 @@ void MainWindow::buildMenus()
         QMenu *menu = menuBar()->addMenu(name);
         if (name == "File") {
             menu->addAction("New Project");
+#ifdef NOVA_WITH_MODEL_IMPORT
+            QAction *openModel = menu->addAction("Import 3D Model...");
+            connect(openModel, &QAction::triggered, this, [this]() {
+                const QString path = QFileDialog::getOpenFileName(
+                    this, "Import 3D Model", QString(),
+                    "3D Models (*.obj *.fbx);;All Files (*)");
+                if (path.isEmpty()) return;
+                const auto loaded = nova::import::load_model_file(path.toStdString());
+                if (!loaded.success) {
+                    statusBar()->showMessage(
+                        QString("Import failed: %1").arg(QString::fromStdString(loaded.error)), 8000);
+                    return;
+                }
+                m_loadedModel = loaded.model;
+                statusBar()->showMessage(
+                    QString("Imported %1: %2 vertices, %3 triangles across %4 meshes. GPU display integration pending.")
+                        .arg(QFileInfo(path).fileName())
+                        .arg(m_loadedModel.vertices.size())
+                        .arg(m_loadedModel.indices.size() / 3)
+                        .arg(m_loadedModel.mesh_count), 12000);
+            });
+#endif
             menu->addAction("Open Project");
             menu->addSeparator();
             menu->addAction("Save");
@@ -171,7 +195,9 @@ QWidget *MainWindow::makeUvEditor()
     auto *panel = new QWidget;
     auto *layout = new QVBoxLayout(panel);
     auto *canvas = new QLabel(
-        "UV layout preview\n\nImport a mesh and generate UVs to display islands here.", panel);
+        "UV layout preview
+
+Import a mesh and generate UVs to display islands here.", panel);
     canvas->setAlignment(Qt::AlignCenter);
     canvas->setMinimumHeight(260);
     canvas->setStyleSheet("background:#171c22;border:1px solid #46515e;color:#9eacba;");
