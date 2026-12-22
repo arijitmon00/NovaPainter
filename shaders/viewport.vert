@@ -1,7 +1,7 @@
 #version 450
 
 layout(push_constant) uniform ViewData {
-    float angle;
+    vec4 camera; // yaw, pitch, zoom, aspect
 } viewData;
 
 layout(location = 0) out vec3 faceColor;
@@ -30,14 +30,21 @@ const vec3 colors[6] = vec3[](
 void main()
 {
     vec3 p = positions[gl_VertexIndex];
-    float c = cos(viewData.angle);
-    float s = sin(viewData.angle);
-    mat3 rotateY = mat3(c,0.0,-s, 0.0,1.0,0.0, s,0.0,c);
-    float tilt = -0.42;
-    mat3 rotateX = mat3(1.0,0.0,0.0, 0.0,cos(tilt),sin(tilt), 0.0,-sin(tilt),cos(tilt));
-    vec3 world = rotateX * rotateY * p;
-    float depth = world.z + 5.0;
-    float aspect = 1.0;
-    gl_Position = vec4(world.x / (depth * aspect), -world.y / depth, 0.0, 1.0);
+    float yaw = viewData.camera.x;
+    float pitch = viewData.camera.y;
+    float zoom = viewData.camera.z;
+    float aspect = max(viewData.camera.w, 0.01);
+
+    float cy = cos(yaw), sy = sin(yaw);
+    float cp = cos(pitch), sp = sin(pitch);
+    vec3 rotatedY = vec3(cy*p.x + sy*p.z, p.y, -sy*p.x + cy*p.z);
+    vec3 rotated = vec3(rotatedY.x, cp*rotatedY.y - sp*rotatedY.z,
+                        sp*rotatedY.y + cp*rotatedY.z);
+
+    float depth = rotated.z + 4.5;
+    float focal = 1.8 * zoom;
+    gl_Position = vec4((rotated.x * focal) / (depth * aspect),
+                       (-rotated.y * focal) / depth,
+                       depth / 8.0, 1.0);
     faceColor = colors[gl_VertexIndex / 6];
 }
