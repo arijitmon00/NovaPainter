@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
 project(NovaPainter LANGUAGES CXX)
+
 option(NOVA_BUILD_TESTS "Build Nova Painter core tests" ON)
 option(NOVA_WITH_XATLAS "Enable xatlas automatic UV unwrapping (downloads xatlas at configure time)" OFF)
 option(NOVA_WITH_ASSIMP "Enable Assimp mesh-to-UV import adapter (requires xatlas)" OFF)
 option(NOVA_WITH_QT_UV_EDITOR "Build the Qt 6 UV editor widget" OFF)
+option(NOVA_WITH_VULKAN_VIEWPORT "Build the Qt 6 Vulkan 3D viewport and desktop preview app" OFF)
 
 add_library(nova_uv_core src/uv/uv_mesh.cpp)
 target_include_directories(nova_uv_core PUBLIC
@@ -40,14 +42,47 @@ if(NOVA_WITH_ASSIMP)
     target_compile_definitions(nova_uv_core PUBLIC NOVA_WITH_ASSIMP=1)
 endif()
 
-if(NOVA_WITH_QT_UV_EDITOR)
-    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+if(NOVA_WITH_QT_UV_EDITOR OR NOVA_WITH_VULKAN_VIEWPORT)
+    find_package(Qt6 REQUIRED COMPONENTS Gui Widgets)
     set_target_properties(nova_uv_core PROPERTIES AUTOMOC ON)
     target_sources(nova_uv_core PRIVATE
         src/ui/uv_editor_widget.cpp
         src/ui/uv_editor_widget.h)
-    target_link_libraries(nova_uv_core PUBLIC Qt6::Widgets)
+    target_link_libraries(nova_uv_core PUBLIC Qt6::Gui Qt6::Widgets)
     target_compile_definitions(nova_uv_core PUBLIC NOVA_WITH_QT_UV_EDITOR=1)
+endif()
+
+if(NOVA_WITH_VULKAN_VIEWPORT)
+    if(NOT NOVA_WITH_XATLAS OR NOT NOVA_WITH_ASSIMP)
+        message(FATAL_ERROR "NOVA_WITH_VULKAN_VIEWPORT requires NOVA_WITH_XATLAS=ON and NOVA_WITH_ASSIMP=ON")
+    endif()
+    find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
+    set(NOVA_SHADER_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+    file(MAKE_DIRECTORY "${NOVA_SHADER_OUTPUT_DIR}")
+    set(NOVA_SHADER_OUTPUTS)
+    foreach(SHADER viewport.vert viewport.frag)
+        set(INPUT "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SHADER}")
+        set(OUTPUT "${NOVA_SHADER_OUTPUT_DIR}/${SHADER}.spv")
+        add_custom_command(
+            OUTPUT "${OUTPUT}"
+            COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.1 -o "${OUTPUT}" "${INPUT}"
+            DEPENDS "${INPUT}"
+            COMMENT "Compiling Vulkan shader ${SHADER}"
+            VERBATIM)
+        list(APPEND NOVA_SHADER_OUTPUTS "${OUTPUT}")
+    endforeach()
+    add_custom_target(nova_viewport_shaders DEPENDS ${NOVA_SHADER_OUTPUTS})
+    add_dependencies(nova_uv_core nova_viewport_shaders)
+    target_sources(nova_uv_core PRIVATE
+        src/ui/viewport_mesh_data.h
+        src/ui/vulkan_viewport_window.h
+        src/ui/vulkan_viewport_window.cpp
+        src/ui/vulkan_viewport_widget.h
+        src/ui/vulkan_viewport_widget.cpp
+        src/ui/vulkan_uv_selection_bridge.h)
+    target_compile_definitions(nova_uv_core PRIVATE NOVA_SHADER_DIR="${NOVA_SHADER_OUTPUT_DIR}")
+    add_executable(nova_viewport_demo src/app/viewport_demo_main.cpp)
+    target_link_libraries(nova_viewport_demo PRIVATE nova_uv_core Qt6::Widgets)
 endif()
 
 if(MSVC)
@@ -55,6 +90,7 @@ if(MSVC)
 else()
     target_compile_options(nova_uv_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
 if(NOVA_BUILD_TESTS)
     enable_testing()
     add_executable(nova_uv_tests tests/uv_mesh_tests.cpp)
