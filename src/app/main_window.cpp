@@ -196,9 +196,7 @@ QWidget *MainWindow::makeUvEditor()
     auto *panel = new QWidget;
     auto *layout = new QVBoxLayout(panel);
     auto *canvas = new QLabel(
-        "UV layout preview
-
-Import a mesh and generate UVs to display islands here.", panel);
+        "UV layout preview\\n\\nImport a mesh and generate UVs to display islands here.", panel);
     canvas->setAlignment(Qt::AlignCenter);
     canvas->setMinimumHeight(260);
     canvas->setStyleSheet("background:#171c22;border:1px solid #46515e;color:#9eacba;");
