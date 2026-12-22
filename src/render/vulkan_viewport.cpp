@@ -410,9 +410,9 @@ void VulkanViewportRenderer::startNextFrame()
         const float aspect = float(size.width()) / float(size.height());
         const PushConstants constants{{m_window->yaw(), m_window->pitch(), m_window->zoom(), aspect},
                                       {m_window->panX(),m_window->panY()},{0.0f,0.0f},
-                                      {m_window->m_metallic,m_window->m_roughness,0.0f,0.0f}};
+                                      {m_window->metallic(),m_window->roughness(),0.0f,0.0f}};
         vkCmdPushConstants(commandBuffer, m_pipelineLayout,
-                           VK_SHADER_STAGE_VERTEX_BIT, 0,
+                           VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                            sizeof(PushConstants), &constants);
         if (m_vertexBuffer && m_indexBuffer && m_indexCount) {
             const VkDeviceSize offset=0;
