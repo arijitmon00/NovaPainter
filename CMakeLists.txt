@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 project(NovaPainter LANGUAGES CXX)
+
 option(NOVA_BUILD_TESTS "Build Nova Painter core tests" ON)
+option(NOVA_BUILD_APP "Build the Qt 6 Nova Painter desktop UI" OFF)
 option(NOVA_WITH_XATLAS "Enable xatlas automatic UV unwrapping (downloads xatlas at configure time)" OFF)
 option(NOVA_WITH_ASSIMP "Enable Assimp mesh-to-UV import adapter (requires xatlas)" OFF)
 
@@ -39,11 +41,25 @@ if(NOVA_WITH_ASSIMP)
     target_compile_definitions(nova_uv_core PUBLIC NOVA_WITH_ASSIMP=1)
 endif()
 
+if(NOVA_BUILD_APP)
+    set(CMAKE_AUTOMOC ON)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+    add_executable(nova_painter
+        src/app/main.cpp
+        src/app/main_window.h
+        src/app/main_window.cpp
+        src/app/viewport_placeholder.h
+        src/app/viewport_placeholder.cpp)
+    target_compile_features(nova_painter PRIVATE cxx_std_20)
+    target_link_libraries(nova_painter PRIVATE Qt6::Widgets)
+endif()
+
 if(MSVC)
     target_compile_options(nova_uv_core PRIVATE /W4 /permissive-)
 else()
     target_compile_options(nova_uv_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
 if(NOVA_BUILD_TESTS)
     enable_testing()
     add_executable(nova_uv_tests tests/uv_mesh_tests.cpp)
