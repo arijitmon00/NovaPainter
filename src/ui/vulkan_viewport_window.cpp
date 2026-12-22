@@ -470,7 +470,7 @@ QMatrix4x4 VulkanViewportWindow::viewProjectionMatrix() {
 
 void VulkanViewportWindow::fitToView() {
     ViewportMeshData mesh;
-    if (!meshForRevision(std::numeric_limits<std::uint64_t>::max(), mesh)) {
+    {
         std::lock_guard<std::mutex> lock(mesh_mutex_);
         mesh = mesh_;
     }
