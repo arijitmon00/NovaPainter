@@ -1,7 +1,41 @@
 #include "vulkan_viewport.h"
 
-#include <QColor>
-#include <QVulkanInstance>
+#include <QFile>
+#include <QVersionNumber>
+
+#include <array>
+#include <cstdint>
+
+#ifndef NOVA_SHADER_DIR
+#define NOVA_SHADER_DIR "shaders"
+#endif
+
+namespace {
+struct PushConstants {
+    float angle;
+};
+
+VkShaderModule loadShader(VkDevice device, const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return VK_NULL_HANDLE;
+
+    const QByteArray bytes = file.readAll();
+    if (bytes.isEmpty() || (bytes.size() % 4) != 0)
+        return VK_NULL_HANDLE;
+
+    VkShaderModuleCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    info.codeSize = static_cast<size_t>(bytes.size());
+    info.pCode = reinterpret_cast<const uint32_t *>(bytes.constData());
+
+    VkShaderModule module = VK_NULL_HANDLE;
+    if (vkCreateShaderModule(device, &info, nullptr, &module) != VK_SUCCESS)
+        return VK_NULL_HANDLE;
+    return module;
+}
+}
 
 VulkanViewport::VulkanViewport()
 {
@@ -19,31 +53,215 @@ VulkanViewportRenderer::VulkanViewportRenderer(VulkanViewport *window)
 {
 }
 
+VulkanViewportRenderer::~VulkanViewportRenderer()
+{
+    destroyPipeline();
+}
+
+void VulkanViewportRenderer::initResources()
+{
+    createPipeline();
+}
+
+void VulkanViewportRenderer::initSwapChainResources()
+{
+    // The default render pass and framebuffer are owned by QVulkanWindow.
+}
+
+void VulkanViewportRenderer::releaseSwapChainResources()
+{
+    // No swapchain-specific objects are retained by this renderer.
+}
+
+void VulkanViewportRenderer::releaseResources()
+{
+    destroyPipeline();
+}
+
+bool VulkanViewportRenderer::createPipeline()
+{
+    const VkDevice device = m_window->device();
+    const VkShaderModule vertex = loadShader(
+        device, QStringLiteral(NOVA_SHADER_DIR "/viewport.vert.spv"));
+    const VkShaderModule fragment = loadShader(
+        device, QStringLiteral(NOVA_SHADER_DIR "/viewport.frag.spv"));
+
+    if (vertex == VK_NULL_HANDLE || fragment == VK_NULL_HANDLE) {
+        if (vertex != VK_NULL_HANDLE)
+            vkDestroyShaderModule(device, vertex, nullptr);
+        if (fragment != VK_NULL_HANDLE)
+            vkDestroyShaderModule(device, fragment, nullptr);
+        return false;
+    }
+
+    VkPushConstantRange pushRange{};
+    pushRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    pushRange.offset = 0;
+    pushRange.size = sizeof(PushConstants);
+
+    VkPipelineLayoutCreateInfo layoutInfo{};
+    layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    layoutInfo.pushConstantRangeCount = 1;
+    layoutInfo.pPushConstantRanges = &pushRange;
+
+    if (vkCreatePipelineLayout(device, &layoutInfo, nullptr, &m_pipelineLayout) != VK_SUCCESS) {
+        vkDestroyShaderModule(device, vertex, nullptr);
+        vkDestroyShaderModule(device, fragment, nullptr);
+        return false;
+    }
+
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    stages[0].module = vertex;
+    stages[0].pName = "main";
+    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    stages[1].module = fragment;
+    stages[1].pName = "main";
+
+    VkPipelineVertexInputStateCreateInfo vertexInput{};
+    vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+    VkPipelineInputAssemblyStateCreateInfo assembly{};
+    assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+    VkPipelineViewportStateCreateInfo viewport{};
+    viewport.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewport.viewportCount = 1;
+    viewport.scissorCount = 1;
+
+    VkPipelineRasterizationStateCreateInfo raster{};
+    raster.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    raster.polygonMode = VK_POLYGON_MODE_FILL;
+    raster.cullMode = VK_CULL_MODE_NONE;
+    raster.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    raster.lineWidth = 1.0f;
+
+    VkPipelineMultisampleStateCreateInfo multisample{};
+    multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    VkPipelineDepthStencilStateCreateInfo depth{};
+    depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depth.depthTestEnable = VK_FALSE;
+    depth.depthWriteEnable = VK_FALSE;
+    depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+
+    VkPipelineColorBlendAttachmentState blendAttachment{};
+    blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
+                                     VK_COLOR_COMPONENT_G_BIT |
+                                     VK_COLOR_COMPONENT_B_BIT |
+                                     VK_COLOR_COMPONENT_A_BIT;
+
+    VkPipelineColorBlendStateCreateInfo blend{};
+    blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    blend.attachmentCount = 1;
+    blend.pAttachments = &blendAttachment;
+
+    const VkDynamicState dynamicStates[] = {
+        VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR
+    };
+    VkPipelineDynamicStateCreateInfo dynamic{};
+    dynamic.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamic.dynamicStateCount = 2;
+    dynamic.pDynamicStates = dynamicStates;
+
+    VkGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.stageCount = 2;
+    pipelineInfo.pStages = stages;
+    pipelineInfo.pVertexInputState = &vertexInput;
+    pipelineInfo.pInputAssemblyState = &assembly;
+    pipelineInfo.pViewportState = &viewport;
+    pipelineInfo.pRasterizationState = &raster;
+    pipelineInfo.pMultisampleState = &multisample;
+    pipelineInfo.pDepthStencilState = &depth;
+    pipelineInfo.pColorBlendState = &blend;
+    pipelineInfo.pDynamicState = &dynamic;
+    pipelineInfo.layout = m_pipelineLayout;
+    pipelineInfo.renderPass = m_window->defaultRenderPass();
+    pipelineInfo.subpass = 0;
+
+    const VkResult result = vkCreateGraphicsPipelines(
+        device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_pipeline);
+
+    vkDestroyShaderModule(device, vertex, nullptr);
+    vkDestroyShaderModule(device, fragment, nullptr);
+
+    if (result != VK_SUCCESS) {
+        destroyPipeline();
+        return false;
+    }
+    return true;
+}
+
+void VulkanViewportRenderer::destroyPipeline()
+{
+    if (!m_window || !m_window->device())
+        return;
+
+    const VkDevice device = m_window->device();
+    if (m_pipeline != VK_NULL_HANDLE) {
+        vkDestroyPipeline(device, m_pipeline, nullptr);
+        m_pipeline = VK_NULL_HANDLE;
+    }
+    if (m_pipelineLayout != VK_NULL_HANDLE) {
+        vkDestroyPipelineLayout(device, m_pipelineLayout, nullptr);
+        m_pipelineLayout = VK_NULL_HANDLE;
+    }
+}
+
 void VulkanViewportRenderer::startNextFrame()
 {
+    const QSize size = m_window->swapChainImageSize();
     VkClearValue clearValues[2]{};
     clearValues[0].color.float32[0] = 0.075f;
     clearValues[0].color.float32[1] = 0.090f;
     clearValues[0].color.float32[2] = 0.115f;
     clearValues[0].color.float32[3] = 1.0f;
     clearValues[1].depthStencil.depth = 1.0f;
-    clearValues[1].depthStencil.stencil = 0;
 
     VkRenderPassBeginInfo renderPassInfo{};
     renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     renderPassInfo.renderPass = m_window->defaultRenderPass();
     renderPassInfo.framebuffer = m_window->currentFramebuffer();
-    renderPassInfo.renderArea.offset = {0, 0};
     renderPassInfo.renderArea.extent = {
-        static_cast<uint32_t>(m_window->swapChainImageSize().width()),
-        static_cast<uint32_t>(m_window->swapChainImageSize().height())};
+        static_cast<uint32_t>(size.width()),
+        static_cast<uint32_t>(size.height())};
     renderPassInfo.clearValueCount = 2;
     renderPassInfo.pClearValues = clearValues;
 
     VkCommandBuffer commandBuffer = m_window->currentCommandBuffer();
     vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
-    vkCmdEndRenderPass(commandBuffer);
 
+    if (m_pipeline != VK_NULL_HANDLE && size.width() > 0 && size.height() > 0) {
+        VkViewport viewport{};
+        viewport.x = 0.0f;
+        viewport.y = 0.0f;
+        viewport.width = static_cast<float>(size.width());
+        viewport.height = static_cast<float>(size.height());
+        viewport.minDepth = 0.0f;
+        viewport.maxDepth = 1.0f;
+
+        VkRect2D scissor{};
+        scissor.extent = {static_cast<uint32_t>(size.width()),
+                          static_cast<uint32_t>(size.height())};
+
+        vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+        vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
+
+        m_angle += 0.008f;
+        const PushConstants constants{m_angle};
+        vkCmdPushConstants(commandBuffer, m_pipelineLayout,
+                           VK_SHADER_STAGE_VERTEX_BIT, 0,
+                           sizeof(PushConstants), &constants);
+        vkCmdDraw(commandBuffer, 36, 1, 0, 0);
+    }
+
+    vkCmdEndRenderPass(commandBuffer);
     m_window->frameReady();
     m_window->requestUpdate();
 }
