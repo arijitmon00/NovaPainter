@@ -4,6 +4,9 @@
 #include "../ui/vulkan_viewport_widget.h"
 
 #include <QApplication>
+#include <QAction>
+#include <QMenuBar>
+#include <QStatusBar>
 #include <QFileDialog>
 #include <QMainWindow>
 #include <QMenuBar>
