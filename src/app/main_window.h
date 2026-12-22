@@ -2,6 +2,9 @@
 
 #include <QMainWindow>
 #include <QVulkanInstance>
+#ifdef NOVA_WITH_MODEL_IMPORT
+#include "../import/model_loader.h"
+#endif
 
 class MainWindow final : public QMainWindow
 {
@@ -20,4 +23,7 @@ private:
 
     QVulkanInstance m_vulkanInstance;
     bool m_vulkanReady = false;
+#ifdef NOVA_WITH_MODEL_IMPORT
+    nova::import::ModelData m_loadedModel;
+#endif
 };
