@@ -88,6 +88,35 @@ VulkanViewport::VulkanViewport()
 {
     setPreferredColorFormats({VK_FORMAT_B8G8R8A8_UNORM,
                               VK_FORMAT_R8G8B8A8_UNORM});
+
+    // Keep a visible startup object until the user imports a mesh.
+    nova::import::ModelData cube;
+    const float positions[6][4][3] = {
+        {{-1,-1, 1},{ 1,-1, 1},{ 1, 1, 1},{-1, 1, 1}},
+        {{ 1,-1,-1},{-1,-1,-1},{-1, 1,-1},{ 1, 1,-1}},
+        {{-1,-1,-1},{-1,-1, 1},{-1, 1, 1},{-1, 1,-1}},
+        {{ 1,-1, 1},{ 1,-1,-1},{ 1, 1,-1},{ 1, 1, 1}},
+        {{-1, 1, 1},{ 1, 1, 1},{ 1, 1,-1},{-1, 1,-1}},
+        {{-1,-1,-1},{ 1,-1,-1},{ 1,-1, 1},{-1,-1, 1}}
+    };
+    const float normals[6][3] = {
+        {0,0,1},{0,0,-1},{-1,0,0},{1,0,0},{0,1,0},{0,-1,0}
+    };
+    for (int face=0; face<6; ++face) {
+        const std::uint32_t base=static_cast<std::uint32_t>(cube.vertices.size());
+        for (int corner=0; corner<4; ++corner) {
+            nova::import::ModelVertex v{};
+            for (int axis=0; axis<3; ++axis) {
+                v.position[axis]=positions[face][corner][axis];
+                v.normal[axis]=normals[face][axis];
+            }
+            v.uv[0]=(corner==1 || corner==2)?1.0f:0.0f;
+            v.uv[1]=(corner>=2)?1.0f:0.0f;
+            cube.vertices.push_back(v);
+        }
+        cube.indices.insert(cube.indices.end(),{base,base+1,base+2,base,base+2,base+3});
+    }
+    setModel(cube);
 }
 
 QVulkanWindowRenderer *VulkanViewport::createRenderer()
