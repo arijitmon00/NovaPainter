@@ -158,6 +158,7 @@ void VulkanViewportRenderer::releaseResources()
     destroyPipeline();
     destroyBuffer(m_vertexBuffer,m_vertexMemory);
     destroyBuffer(m_indexBuffer,m_indexMemory);
+    m_uploadedRevision = 0;
 }
 
 bool VulkanViewportRenderer::createPipeline()
