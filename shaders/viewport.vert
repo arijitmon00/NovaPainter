@@ -1,7 +1,7 @@
 #version 450
 
 layout(push_constant) uniform ViewData {
-    vec4 camera; // yaw, pitch, zoom, aspect\n    vec2 pan;
+    vec4 camera; // yaw, pitch, zoom, aspect
 } viewData;
 
 layout(location = 0) out vec3 faceColor;
