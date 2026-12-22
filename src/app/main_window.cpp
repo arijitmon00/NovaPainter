@@ -56,7 +56,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     statusBar()->showMessage(
         m_vulkanReady
-            ? "Vulkan viewport active — render-pass clear test; mesh rendering pending"
+            ? "Vulkan viewport active — animated cube test; mesh import and camera controls pending"
             : "Vulkan unavailable — showing fallback viewport", 0);
 }
 
