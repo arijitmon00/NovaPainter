@@ -2,6 +2,7 @@
 
 #include <QMainWindow>
 #include <QVulkanInstance>
+#include "../texture/texture_image.h"
 #ifdef NOVA_WITH_MODEL_IMPORT
 #include "../import/model_loader.h"
 #endif
@@ -26,6 +27,7 @@ private:
     QVulkanInstance m_vulkanInstance;
     VulkanViewport *m_viewport = nullptr;
     bool m_vulkanReady = false;
+    nova::texture::TextureImage m_baseColorTexture;
 #ifdef NOVA_WITH_MODEL_IMPORT
     nova::import::ModelData m_loadedModel;
 #endif
