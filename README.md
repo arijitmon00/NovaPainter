@@ -1,31 +1,72 @@
 # Nova Painter
 
-Professional Windows 3D texture-painting application project, designed around a C++20, Qt 6 and Vulkan 1.3 architecture.
+Nova Painter is an in-development Windows 3D texturing application prototype.
+The repository currently contains a standalone UV core and an optional
+Assimp + xatlas + Qt 6 + Vulkan viewport preview.
 
-## Development status
+## Current repository status
 
-**Phase 1 source foundation is being prepared.** The Phase 1 package includes:
-- Qt 6 desktop shell with dark theme and dockable workspace panels
-- New, open, save and Save As for `.novaproj` project metadata
-- Persistent settings with Basic and Advanced interface modes
-- Workspace layout persistence
-- Project Explorer and metadata autosave
-- CMake / Visual Studio 2022 build configuration
-- Unit-test source and Windows deployment / installer templates
+Implemented source modules:
+- UV mesh core: connected-island discovery, island transforms, basic packing,
+  and AABB overlap candidates.
+- Optional xatlas adapter for automatic UV generation.
+- Optional Assimp adapter for triangulated mesh import and source-vertex mapping.
+- Qt 6 UV canvas with zoom, pan, triangle picking, and selection highlighting.
+- Optional Qt Vulkan 3D viewport with indexed mesh drawing, orbit/pan/zoom,
+  CPU face picking, and synchronized face selection between the 3D and UV views.
+- A small preview application with Open Model and Fit View commands.\n- A renderer-independent PBR material layer core with channel images, visibility, opacity, grayscale masks, Normal/Multiply/Add/Screen blend modes, layer reorder/removal, and per-channel CPU compositing.
+- A renderer-independent brush stroke sampler with pressure/tilt interpolation, spacing continuity, and a configurable dab limit.
+- A CPU RGBA paint canvas reference rasterizer with hard/soft brush falloff and alpha compositing.
+- CMake build options and GitHub Actions workflows.
 
-The Phase 1 package does **not** yet include Vulkan rendering, FBX/OBJ importing, UV editing, texture painting, baking or texture export. Those are later development phases.
+This is not yet a complete Substance Painter replacement. CPU painting is currently
+performed in the 2D UV editor; the 3D viewport does not yet sample the painted texture.
+Layer masks, blend controls, undo/redo, persistence, texture export, baking, and full
+PBR editing remain future work. The Qt/Vulkan/Assimp/xatlas configuration must pass CI
+and be tested on Windows with the required SDKs before it should be treated as verified.
 
-## Technology direction
+## Technology
 
-- C++20, Qt 6 Widgets, CMake
-- Visual Studio 2022 / MSVC x64
-- Vulkan 1.3 (Phase 2)
-- Assimp, xatlas, MikkTSpace, OpenImageIO and Intel Embree in later modules
+- C++20 for the Nova Painter application modules.
+- Qt 6 Widgets and QVulkanWindow.
+- Vulkan for the 3D viewport preview.
+- Assimp for importing model scenes.
+- xatlas for automatic UV charting and packing.
+- CMake 3.24 or newer.
+- Visual Studio 2022 x64 on Windows.
 
-## Build
+## Default UV-core build
 
-See the Phase 1 package README for Windows installation and exact build instructions. Qt 6.6+ with the MSVC 2022 64-bit kit and CMake 3.24+ are required for Phase 1.
+The default build does not download external libraries or require Qt:
+
+    cmake -S . -B build -DNOVA_BUILD_TESTS=ON
+    cmake --build build --config Release
+    ctest --test-dir build -C Release --output-on-failure
+
+## Optional full viewport preview
+
+Install Qt 6, the Vulkan SDK (including glslangValidator), and Assimp. The
+first configure downloads the pinned xatlas source revision.
+
+    cmake -S . -B build -A x64 ^
+      -DNOVA_BUILD_TESTS=ON ^
+      -DNOVA_WITH_XATLAS=ON ^
+      -DNOVA_WITH_ASSIMP=ON ^
+      -DNOVA_WITH_QT_UV_EDITOR=ON ^
+      -DNOVA_WITH_VULKAN_VIEWPORT=ON ^
+      -DCMAKE_PREFIX_PATH="C:/Qt/6.x.x/msvc2022_64"
+
+Then build and test:
+
+    cmake --build build --config Release
+    ctest --test-dir build -C Release --output-on-failure
+    .\build\Release\nova_viewport_demo.exe
+
+See docs/VULKAN_VIEWPORT.md for dependency setup and viewport limitations, and
+ docs/UV_CPU_PAINTING.md for the current CPU painting workflow and boundaries.
 
 ## License
 
-No project license has been selected yet. Do not assume the code is open-source licensed until a LICENSE file is added.
+No license has been selected for the Nova Painter project itself. Do not
+assume the project is open-source licensed until a LICENSE file is added.
+Third-party dependencies retain their own licenses.

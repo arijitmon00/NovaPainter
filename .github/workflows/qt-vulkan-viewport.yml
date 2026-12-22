@@ -1,0 +1,37 @@
+name: Nova Painter Qt Vulkan Viewport
+
+on:
+  push:
+    branches: [ main, feature/uv-editor-viewport-bridge ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  linux-viewport-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt, Vulkan, shader compiler, and Assimp dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build g++ pkg-config \
+            qt6-base-dev qt6-base-dev-tools \
+            libvulkan-dev mesa-vulkan-drivers \
+            glslang-tools libassimp-dev
+
+      - name: Configure integrated viewport
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DNOVA_BUILD_TESTS=ON \
+            -DNOVA_WITH_XATLAS=ON \
+            -DNOVA_WITH_ASSIMP=ON \
+            -DNOVA_WITH_QT_UV_EDITOR=ON \
+            -DNOVA_WITH_VULKAN_VIEWPORT=ON
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
