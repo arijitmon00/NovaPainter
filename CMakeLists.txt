@@ -7,7 +7,9 @@ option(NOVA_WITH_ASSIMP "Enable Assimp mesh-to-UV import adapter (requires xatla
 option(NOVA_WITH_QT_UV_EDITOR "Build the Qt 6 UV editor widget" OFF)
 option(NOVA_WITH_VULKAN_VIEWPORT "Build the Qt 6 Vulkan 3D viewport and desktop preview app" OFF)
 
-add_library(nova_uv_core src/uv/uv_mesh.cpp)
+add_library(nova_uv_core
+    src/uv/uv_mesh.cpp
+    src/material/material_stack.cpp)
 target_include_directories(nova_uv_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/uv)
@@ -102,6 +104,10 @@ if(NOVA_BUILD_TESTS)
     add_executable(nova_uv_tests tests/uv_mesh_tests.cpp)
     target_link_libraries(nova_uv_tests PRIVATE nova_uv_core)
     add_test(NAME nova_uv_tests COMMAND nova_uv_tests)
+
+    add_executable(nova_material_tests tests/material_stack_tests.cpp)
+    target_link_libraries(nova_material_tests PRIVATE nova_uv_core)
+    add_test(NAME nova_material_tests COMMAND nova_material_tests)
 
     if(NOVA_WITH_XATLAS)
         add_executable(nova_xatlas_tests tests/xatlas_unwrap_tests.cpp)
