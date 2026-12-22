@@ -22,6 +22,7 @@
 #include <QStatusBar>
 #include <QToolBar>
 #include <QTreeWidget>
+#include <QTreeWidgetItem>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <algorithm>
@@ -59,7 +60,7 @@ void MainWindow::createWorkspace(){
 
  auto* tabs=new QTabWidget(this);auto* layers_page=new QWidget(tabs);auto* ll=new QVBoxLayout(layers_page);ll->setContentsMargins(6,6,6,6);
  auto* lh=new QLabel(QStringLiteral("TEXTURE SET: Default"),layers_page);lh->setObjectName("panelHeading");ll->addWidget(lh);
- layer_tree_=makeTree({QStringLiteral("Layer"),QStringLiteral("Type")},layers_page);ll->addWidget(layer_tree_,1);
+ layer_tree_=makeTree({QStringLiteral("Layer"),QStringLiteral("Type")},layers_page);ll->addWidget(layer_tree_,1);connect(layer_tree_,&QTreeWidget::currentItemChanged,this,[this](QTreeWidgetItem* current,QTreeWidgetItem*){if(!current)return;const auto index=current->data(0,Qt::UserRole);if(index.isValid()){const auto i=static_cast<std::size_t>(index.toULongLong());if(i<paint_layers_.size()){active_layer_=i;refreshPaintPreview();}}});
  auto* buttons=new QHBoxLayout;auto* add_paint=new QPushButton(QStringLiteral("+ Paint Layer"),layers_page);buttons->addWidget(add_paint);connect(add_paint,&QPushButton::clicked,this,&MainWindow::addPaintLayer);
  auto* add_fill=new QPushButton(QStringLiteral("+ Fill"),layers_page);add_fill->setEnabled(false);buttons->addWidget(add_fill);ll->addLayout(buttons);
  auto* props=new QWidget(tabs);auto* pl=new QVBoxLayout(props);pl->setContentsMargins(10,10,10,10);
