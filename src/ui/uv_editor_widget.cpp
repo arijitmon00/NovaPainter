@@ -2,9 +2,10 @@
 
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPolygonF>
 #include <QWheelEvent>
 #include <algorithm>
-#include <cmath>
+#include <utility>
 
 namespace nova::ui {
 
@@ -16,14 +17,26 @@ UvEditorWidget::UvEditorWidget(QWidget* parent) : QWidget(parent) {
 
 void UvEditorWidget::setMesh(UvEditorMesh mesh) {
     mesh_ = std::move(mesh);
+    selected_triangle_ = -1;
     fitToView();
     update();
 }
 
 void UvEditorWidget::clearMesh() {
     mesh_ = {};
+    selected_triangle_ = -1;
     zoom_ = 1.0;
     pan_ = {};
+    update();
+}
+
+void UvEditorWidget::setSelectedTriangle(quint32 triangleIndex) {
+    if (static_cast<quint64>(triangleIndex) * 3ULL + 2ULL >=
+        static_cast<quint64>(mesh_.indices.size())) {
+        selected_triangle_ = -1;
+    } else {
+        selected_triangle_ = static_cast<qint64>(triangleIndex);
+    }
     update();
 }
 
@@ -42,6 +55,24 @@ void UvEditorWidget::fitToView() {
     zoom_ = 1.0;
     pan_ = {};
     update();
+}
+
+qint64 UvEditorWidget::triangleAt(const QPointF& point) const {
+    for (qsizetype i = 0; i + 2 < mesh_.indices.size(); i += 3) {
+        const auto a = mesh_.indices[i];
+        const auto b = mesh_.indices[i + 1];
+        const auto c = mesh_.indices[i + 2];
+        if (a >= static_cast<std::uint32_t>(mesh_.uvs.size()) ||
+            b >= static_cast<std::uint32_t>(mesh_.uvs.size()) ||
+            c >= static_cast<std::uint32_t>(mesh_.uvs.size())) continue;
+        QPolygonF triangle;
+        triangle << uvToWidget(mesh_.uvs[static_cast<qsizetype>(a)])
+                 << uvToWidget(mesh_.uvs[static_cast<qsizetype>(b)])
+                 << uvToWidget(mesh_.uvs[static_cast<qsizetype>(c)]);
+        if (triangle.containsPoint(point, Qt::OddEvenFill))
+            return static_cast<qint64>(i / 3);
+    }
+    return -1;
 }
 
 void UvEditorWidget::paintEvent(QPaintEvent*) {
@@ -63,8 +94,6 @@ void UvEditorWidget::paintEvent(QPaintEvent*) {
     painter.drawRect(tile);
 
     if (mesh_.indices.size() >= 3 && !mesh_.uvs.isEmpty()) {
-        painter.setPen(QPen(QColor(38, 205, 180), 1.0));
-        painter.setBrush(QColor(38, 205, 180, 35));
         for (qsizetype i = 0; i + 2 < mesh_.indices.size(); i += 3) {
             const auto a = mesh_.indices[i];
             const auto b = mesh_.indices[i + 1];
@@ -76,13 +105,17 @@ void UvEditorWidget::paintEvent(QPaintEvent*) {
             triangle << uvToWidget(mesh_.uvs[static_cast<qsizetype>(a)])
                      << uvToWidget(mesh_.uvs[static_cast<qsizetype>(b)])
                      << uvToWidget(mesh_.uvs[static_cast<qsizetype>(c)]);
+            const bool selected = static_cast<qint64>(i / 3) == selected_triangle_;
+            painter.setPen(QPen(selected ? QColor(255, 184, 64) : QColor(38, 205, 180),
+                                selected ? 2.5 : 1.0));
+            painter.setBrush(selected ? QColor(255, 184, 64, 100) : QColor(38, 205, 180, 35));
             painter.drawPolygon(triangle);
         }
     }
     painter.setPen(QColor(220, 220, 220));
     painter.drawText(QRect(8, height() - 25, width() - 16, 18),
                      Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("UV 0–1   |   Wheel: zoom   |   Middle mouse: pan"));
+                     QStringLiteral("UV 0–1 | Wheel: zoom | Middle/right mouse: pan | Click: select face"));
 }
 
 void UvEditorWidget::wheelEvent(QWheelEvent* event) {
@@ -97,6 +130,16 @@ void UvEditorWidget::mousePressEvent(QMouseEvent* event) {
         panning_ = true;
         last_mouse_ = event->position().toPoint();
         setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    }
+    if (event->button() == Qt::LeftButton) {
+        const qint64 hit = triangleAt(event->position());
+        if (hit >= 0) {
+            selected_triangle_ = hit;
+            emit triangleSelected(static_cast<quint32>(hit));
+            update();
+        }
         event->accept();
         return;
     }
