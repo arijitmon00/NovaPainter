@@ -10,7 +10,8 @@ option(NOVA_WITH_VULKAN_VIEWPORT "Build the Qt 6 Vulkan 3D viewport and desktop 
 add_library(nova_uv_core
     src/uv/uv_mesh.cpp
     src/material/material_stack.cpp
-    src/painting/brush_stroke.cpp)
+    src/painting/brush_stroke.cpp
+    src/painting/paint_canvas.cpp)
 target_include_directories(nova_uv_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/uv)
@@ -113,6 +114,10 @@ if(NOVA_BUILD_TESTS)
     add_executable(nova_painting_tests tests/brush_stroke_tests.cpp)
     target_link_libraries(nova_painting_tests PRIVATE nova_uv_core)
     add_test(NAME nova_painting_tests COMMAND nova_painting_tests)
+
+    add_executable(nova_paint_canvas_tests tests/paint_canvas_tests.cpp)
+    target_link_libraries(nova_paint_canvas_tests PRIVATE nova_uv_core)
+    add_test(NAME nova_paint_canvas_tests COMMAND nova_paint_canvas_tests)
 
     if(NOVA_WITH_XATLAS)
         add_executable(nova_xatlas_tests tests/xatlas_unwrap_tests.cpp)
