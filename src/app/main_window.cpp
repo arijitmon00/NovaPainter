@@ -1,9 +1,9 @@
 #include "main_window.h"
-#include "viewport_placeholder.h"\n#include "../render/vulkan_viewport.h"
+#include "../render/vulkan_viewport.h"
+#include "viewport_placeholder.h"
 
-#include <QAction>
-#include <QComboBox>
 #include <QDockWidget>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
@@ -12,8 +12,8 @@
 #include <QStatusBar>
 #include <QToolBar>
 #include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QWidget>\n#include <QVersionNumber>
+#include <QVersionNumber>
+#include <QWidget>
 
 namespace {
 QLabel *sectionTitle(const QString &text, QWidget *parent)
@@ -35,7 +35,7 @@ void styleList(QListWidget *list)
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
-    setWindowTitle("Nova Painter  |  Professional 3D Texturing");
+    setWindowTitle("Nova Painter | Professional 3D Texturing");
     resize(1440, 900);
     setMinimumSize(1000, 650);
     setStyleSheet(
@@ -47,8 +47,16 @@ MainWindow::MainWindow(QWidget *parent)
         "QDockWidget::title{background:#1c2128;padding:7px;font-weight:600;}"
         "QStatusBar{background:#191e24;color:#aebdca;}");
 
-    auto *viewport = new ViewportPlaceholder(this);
-    setCentralWidget(viewport);
+    m_vulkanInstance.setApiVersion(QVersionNumber(1, 3, 0));
+    if (m_vulkanInstance.create()) {
+        auto *viewport = new VulkanViewport;
+        viewport->setVulkanInstance(&m_vulkanInstance);
+        setCentralWidget(QWidget::createWindowContainer(viewport, this));
+        m_vulkanReady = true;
+    } else {
+        setCentralWidget(new ViewportPlaceholder(this));
+        m_vulkanReady = false;
+    }
 
     buildMenus();
     buildToolBar();
@@ -56,8 +64,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     statusBar()->showMessage(
         m_vulkanReady
-            ? "Vulkan viewport active — animated cube test; mesh import and camera controls pending"
-            : "Vulkan unavailable — showing fallback viewport", 0);
+            ? "Vulkan 1.3 viewport | Drag to orbit, scroll to zoom"
+            : "Vulkan unavailable | Showing fallback viewport", 0);
 }
 
 void MainWindow::buildMenus()
@@ -95,38 +103,23 @@ void MainWindow::buildToolBar()
     bar->addAction("Fill");
     bar->addSeparator();
 
-    auto *size = new QSlider(Qt::Horizontal, bar);
-    size->setRange(1, 256);
-    size->setValue(50);
-    size->setFixedWidth(110);
-    bar->addWidget(new QLabel(" Size ", bar));
-    bar->addWidget(size);
-
-    auto *flow = new QSlider(Qt::Horizontal, bar);
-    flow->setRange(0, 100);
-    flow->setValue(100);
-    flow->setFixedWidth(90);
-    bar->addWidget(new QLabel(" Flow ", bar));
-    bar->addWidget(flow);
-
-    auto *opacity = new QSlider(Qt::Horizontal, bar);
-    opacity->setRange(0, 100);
-    opacity->setValue(100);
-    opacity->setFixedWidth(90);
-    bar->addWidget(new QLabel(" Opacity ", bar));
-    bar->addWidget(opacity);
-
-    auto *roughness = new QSlider(Qt::Horizontal, bar);
-    roughness->setRange(0, 100);
-    roughness->setValue(50);
-    roughness->setFixedWidth(90);
-    bar->addWidget(new QLabel(" Roughness ", bar));
-    bar->addWidget(roughness);
+    auto addControl = [bar](const QString &name, int maximum, int value, int width) {
+        bar->addWidget(new QLabel(" " + name + " ", bar));
+        auto *slider = new QSlider(Qt::Horizontal, bar);
+        slider->setRange(0, maximum);
+        slider->setValue(value);
+        slider->setFixedWidth(width);
+        bar->addWidget(slider);
+    };
+    addControl("Size", 256, 50, 100);
+    addControl("Flow", 100, 100, 80);
+    addControl("Opacity", 100, 100, 80);
+    addControl("Roughness", 100, 50, 80);
 }
 
 void MainWindow::buildDockPanels()
 {
-    auto *assetsDock = new QDockWidget("Assets  |  Materials  |  Textures", this);
+    auto *assetsDock = new QDockWidget("Assets | Materials | Textures", this);
     assetsDock->setObjectName("AssetsDock");
     assetsDock->setWidget(makeAssetShelf());
     addDockWidget(Qt::LeftDockWidgetArea, assetsDock);
@@ -136,14 +129,14 @@ void MainWindow::buildDockPanels()
     uvDock->setWidget(makeUvEditor());
     addDockWidget(Qt::RightDockWidgetArea, uvDock);
 
-    auto *layersDock = new QDockWidget("Layers  |  Channels  |  Properties", this);
+    auto *layersDock = new QDockWidget("Layers | Channels | Properties", this);
     layersDock->setObjectName("LayersDock");
     layersDock->setWidget(makeLayerPanel());
     addDockWidget(Qt::RightDockWidgetArea, layersDock);
     tabifyDockWidget(uvDock, layersDock);
     uvDock->raise();
 
-    auto *shelfDock = new QDockWidget("Shelf  |  Smart Materials  |  Brushes  |  Alphas", this);
+    auto *shelfDock = new QDockWidget("Shelf | Smart Materials | Brushes | Alphas", this);
     shelfDock->setObjectName("ShelfDock");
     auto *shelf = new QListWidget;
     shelf->setFlow(QListView::LeftToRight);
@@ -161,7 +154,7 @@ QWidget *MainWindow::makeAssetShelf()
     auto *panel = new QWidget;
     auto *layout = new QVBoxLayout(panel);
     layout->addWidget(sectionTitle("ASSET LIBRARY", panel));
-    auto *search = new QLabel("  Search assets…", panel);
+    auto *search = new QLabel("Search assets...", panel);
     search->setStyleSheet("background:#303844;padding:9px;color:#9eacba;");
     layout->addWidget(search);
 
@@ -177,7 +170,8 @@ QWidget *MainWindow::makeUvEditor()
 {
     auto *panel = new QWidget;
     auto *layout = new QVBoxLayout(panel);
-    auto *canvas = new QLabel("UV layout preview\n\nImport a mesh and generate UVs to display islands here.", panel);
+    auto *canvas = new QLabel(
+        "UV layout preview\n\nImport a mesh and generate UVs to display islands here.", panel);
     canvas->setAlignment(Qt::AlignCenter);
     canvas->setMinimumHeight(260);
     canvas->setStyleSheet("background:#171c22;border:1px solid #46515e;color:#9eacba;");
@@ -197,7 +191,8 @@ QWidget *MainWindow::makeLayerPanel()
     layers->addItems({"Paint Layer", "Dirt & Grunge", "Metal Wear", "Base Color"});
     styleList(layers);
     layout->addWidget(layers);
-    auto *hint = new QLabel("Layer controls and PBR channel editing will be connected in the next phase.", panel);
+    auto *hint = new QLabel(
+        "Layer controls and PBR channel editing will be connected in the next phase.", panel);
     hint->setWordWrap(true);
     hint->setStyleSheet("color:#9eacba;padding:6px;");
     layout->addWidget(hint);
