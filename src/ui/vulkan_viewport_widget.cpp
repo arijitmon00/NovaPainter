@@ -3,6 +3,7 @@
 #include <QVBoxLayout>
 #include <QVector3D>
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 #ifdef NOVA_WITH_ASSIMP
@@ -31,7 +32,7 @@ VulkanViewportWidget::VulkanViewportWidget(QWidget* parent) : QWidget(parent) {
 }
 
 VulkanViewportWidget::~VulkanViewportWidget() {
-    // The QVulkanWindow must be destroyed before its QVulkanInstance.
+    // Destroy the QVulkanWindow before its QVulkanInstance member.
     delete container_;
     container_ = nullptr;
     window_ = nullptr;
@@ -44,7 +45,11 @@ bool VulkanViewportWidget::isVulkanAvailable() const noexcept {
 QString VulkanViewportWidget::errorString() const { return error_; }
 
 void VulkanViewportWidget::setMesh(const nova::import::AssimpUvMesh& source) {
-    if (!window_) return;
+    if (!window_) {
+        if (error_.isEmpty())
+            error_ = QStringLiteral("The Vulkan viewport is not initialized.");
+        return;
+    }
     nova::ui::ViewportMeshData output;
     if (source.source_vertex_indices.empty() || source.indices.empty()) {
         error_ = QStringLiteral("The generated mesh has no UV vertices or triangle indices.");
@@ -111,43 +116,67 @@ bool VulkanViewportWidget::loadModelFile(const QString& filePath,
     nova::import::AssimpUvMesh* generatedMesh, const nova::uv::UnwrapOptions& options) {
     Assimp::Importer importer;
     const aiScene* scene = importer.ReadFile(filePath.toStdString(),
-        aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_ValidateDataStructure);
+        aiProcess_Triangulate | aiProcess_JoinIdenticalVertices |
+        aiProcess_PreTransformVertices | aiProcess_ValidateDataStructure);
     if (!scene || !scene->mRootNode || scene->mNumMeshes == 0) {
         error_ = QString::fromStdString(importer.GetErrorString());
         return false;
     }
-    nova::import::AssimpUvMesh combined;
+
+    // Flatten all scene meshes into one indexed input first. Running xatlas once
+    // prevents separate source meshes from each occupying and overlapping the 0–1 tile.
+    std::vector<nova::uv::Vec3> positions;
+    std::vector<std::uint32_t> indices;
     for (unsigned int meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
         const aiMesh* source = scene->mMeshes[meshIndex];
-        if (!source) continue;
-        auto unwrapped = nova::import::generate_uvs_for_assimp_mesh(*source, options);
-        if (!unwrapped.success) {
-            error_ = QStringLiteral("UV unwrap failed for mesh %1: %2")
-                .arg(meshIndex).arg(QString::fromStdString(unwrapped.error));
+        if (!source || source->mNumVertices == 0 || source->mVertices == nullptr) {
+            error_ = QStringLiteral("The scene contains an empty or invalid mesh.");
             return false;
         }
-        const std::uint32_t vertexOffset =
-            static_cast<std::uint32_t>(combined.source_vertex_indices.size());
-        const std::uint32_t positionOffset =
-            static_cast<std::uint32_t>(combined.positions.size());
-        combined.positions.insert(combined.positions.end(),
-            unwrapped.mesh.positions.begin(), unwrapped.mesh.positions.end());
-        combined.source_vertex_indices.reserve(combined.source_vertex_indices.size() +
-            unwrapped.mesh.source_vertex_indices.size());
-        for (const auto localSource : unwrapped.mesh.source_vertex_indices)
-            combined.source_vertex_indices.push_back(positionOffset + localSource);
-        combined.uvs.insert(combined.uvs.end(),
-            unwrapped.mesh.uvs.begin(), unwrapped.mesh.uvs.end());
-        for (const auto index : unwrapped.mesh.indices)
-            combined.indices.push_back(vertexOffset + index);
-        combined.atlas_width = std::max(combined.atlas_width, unwrapped.mesh.atlas_width);
-        combined.atlas_height = std::max(combined.atlas_height, unwrapped.mesh.atlas_height);
-        combined.chart_count += unwrapped.mesh.chart_count;
+        if (positions.size() + source->mNumVertices >
+            static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max())) {
+            error_ = QStringLiteral("The imported scene is too large for 32-bit mesh indices.");
+            return false;
+        }
+        const auto vertexOffset = static_cast<std::uint32_t>(positions.size());
+        positions.reserve(positions.size() + source->mNumVertices);
+        for (unsigned int i = 0; i < source->mNumVertices; ++i) {
+            const auto& p = source->mVertices[i];
+            positions.push_back({p.x, p.y, p.z});
+        }
+        for (unsigned int faceIndex = 0; faceIndex < source->mNumFaces; ++faceIndex) {
+            const aiFace& face = source->mFaces[faceIndex];
+            if (face.mNumIndices != 3 || face.mIndices == nullptr) {
+                error_ = QStringLiteral("Mesh %1 contains a non-triangle face. Enable triangulation.")
+                    .arg(meshIndex);
+                return false;
+            }
+            for (unsigned int corner = 0; corner < 3; ++corner) {
+                if (face.mIndices[corner] >= source->mNumVertices) {
+                    error_ = QStringLiteral("Mesh %1 contains an invalid face index.").arg(meshIndex);
+                    return false;
+                }
+                indices.push_back(vertexOffset + face.mIndices[corner]);
+            }
+        }
     }
-    if (combined.indices.empty()) {
-        error_ = QStringLiteral("No renderable mesh data was found in the selected model.");
+
+    auto unwrap = nova::uv::unwrap_with_xatlas(positions, indices, options);
+    if (!unwrap.success) {
+        error_ = QStringLiteral("Automatic UV generation failed: %1")
+            .arg(QString::fromStdString(unwrap.error));
         return false;
     }
+
+    nova::import::AssimpUvMesh combined;
+    combined.positions = std::move(positions);
+    combined.source_vertex_indices = std::move(unwrap.mesh.source_vertex_indices);
+    combined.uvs = std::move(unwrap.mesh.uvs);
+    combined.indices = std::move(unwrap.mesh.indices);
+    combined.atlas_width = unwrap.mesh.atlas_width;
+    combined.atlas_height = unwrap.mesh.atlas_height;
+    combined.chart_count = unwrap.mesh.chart_count;
+
     setMesh(combined);
     if (!error_.isEmpty()) return false;
     if (generatedMesh) *generatedMesh = std::move(combined);
