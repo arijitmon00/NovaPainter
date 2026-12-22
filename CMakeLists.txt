@@ -74,7 +74,9 @@ if(NOVA_BUILD_APP)
         src/app/viewport_placeholder.h
         src/app/viewport_placeholder.cpp
         src/render/vulkan_viewport.h
-        src/render/vulkan_viewport.cpp)
+        src/render/vulkan_viewport.cpp
+        src/texture/texture_image.h
+        src/texture/texture_image.cpp)
     if(NOVA_WITH_MODEL_IMPORT)
         target_sources(nova_painter PRIVATE src/import/model_loader.cpp)
         if(TARGET assimp::assimp)
