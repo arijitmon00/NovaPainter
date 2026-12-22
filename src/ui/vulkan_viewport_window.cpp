@@ -280,6 +280,7 @@ private:
         info.layout = pipeline_layout_;
         info.renderPass = window_->defaultRenderPass();
         info.subpass = 0;
+        info.basePipelineIndex = -1;
         const VkResult result = device_functions_->vkCreateGraphicsPipelines(
             device_, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline_);
         if (result != VK_SUCCESS) {
