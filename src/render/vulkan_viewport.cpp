@@ -17,7 +17,7 @@
 #endif
 
 namespace {
-struct PushConstants { float camera[4]; float pan[2]; float padding[2]; };
+struct PushConstants { float camera[4]; float pan[2]; float padding[2]; float material[4]; };
 
 VkShaderModule loadShader(VkDevice device, const QString &path)
 {
@@ -41,6 +41,13 @@ VkShaderModule loadShader(VkDevice device, const QString &path)
 }
 }
 
+
+void VulkanViewport::setMaterial(float metallic, float roughness) noexcept
+{
+    m_metallic = qBound(0.0f, metallic, 1.0f);
+    m_roughness = qBound(0.04f, roughness, 1.0f);
+    requestUpdate();
+}
 
 void VulkanViewport::setModel(const nova::import::ModelData& model)
 {
@@ -178,7 +185,7 @@ bool VulkanViewportRenderer::createPipeline()
     }
 
     VkPushConstantRange pushRange{};
-    pushRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    pushRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     pushRange.offset = 0;
     pushRange.size = sizeof(PushConstants);
 
@@ -402,7 +409,8 @@ void VulkanViewportRenderer::startNextFrame()
 
         const float aspect = float(size.width()) / float(size.height());
         const PushConstants constants{{m_window->yaw(), m_window->pitch(), m_window->zoom(), aspect},
-                                      {m_window->panX(),m_window->panY()},{0.0f,0.0f}};
+                                      {m_window->panX(),m_window->panY()},{0.0f,0.0f},
+                                      {m_window->m_metallic,m_window->m_roughness,0.0f,0.0f}};
         vkCmdPushConstants(commandBuffer, m_pipelineLayout,
                            VK_SHADER_STAGE_VERTEX_BIT, 0,
                            sizeof(PushConstants), &constants);
