@@ -1,7 +1,7 @@
 #include "vulkan_viewport.h"
 
 #include <QFile>
-#include <QVersionNumber>
+#include <QMouseEvent>\n#include <QWheelEvent>
 
 #include <array>
 #include <cstdint>
