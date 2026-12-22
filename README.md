@@ -22,8 +22,9 @@ Implemented source modules:
 This is not yet a complete Substance Painter replacement. Texture layers,
 brush painting, PBR material editing, baking, texture export, project
 serialization, and the full production application shell remain future work.
-The current desktop workspace is an early UI shell: layer/tool controls are visual placeholders
-and are not yet wired to the material and painting cores. The Qt/Vulkan/Assimp/xatlas
+The desktop workspace now includes functional CPU painting in the UV editor and a basic
+paint-layer list. The 3D viewport still does not sample the painted texture; layer masks,
+blend controls, undo/redo, persistence and full PBR editing are not yet wired. The Qt/Vulkan/Assimp/xatlas
 configuration must pass CI and be tested on a Windows machine with the required SDKs
 before it should be treated as verified.
 
@@ -64,7 +65,8 @@ Then build and test:
     ctest --test-dir build -C Release --output-on-failure
     .\build\Release\nova_viewport_demo.exe
 
-See docs/VULKAN_VIEWPORT.md for dependency setup, controls, and limitations.
+See docs/VULKAN_VIEWPORT.md for dependency setup and viewport limitations, and
+ docs/UV_CPU_PAINTING.md for the current CPU painting workflow and boundaries.
 
 ## License
 
