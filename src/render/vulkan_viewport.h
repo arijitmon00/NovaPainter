@@ -11,7 +11,7 @@ public:
 
     float yaw() const noexcept { return m_yaw; }
     float pitch() const noexcept { return m_pitch; }
-    float zoom() const noexcept { return m_zoom; }
+    float zoom() const noexcept { return m_zoom; }\n    float panX() const noexcept { return m_panX; }\n    float panY() const noexcept { return m_panY; }
 
 protected:
     QVulkanWindowRenderer *createRenderer() override;
@@ -24,7 +24,7 @@ private:
     bool m_dragging = false;
     float m_yaw = 0.65f;
     float m_pitch = -0.42f;
-    float m_zoom = 1.0f;
+    float m_zoom = 1.0f;\n    float m_panX = 0.0f;\n    float m_panY = 0.0f;
 };
 
 class VulkanViewportRenderer final : public QVulkanWindowRenderer
