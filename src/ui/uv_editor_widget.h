@@ -21,6 +21,12 @@ public:
     void clearMesh();
     void fitToView();
 
+public slots:
+    void setSelectedTriangle(quint32 triangleIndex);
+
+signals:
+    void triangleSelected(quint32 triangleIndex);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
@@ -34,8 +40,10 @@ private:
     QPointF pan_{};
     QPoint last_mouse_{};
     bool panning_{false};
+    qint64 selected_triangle_{-1};
     QRectF uvCanvasRect() const;
     QPointF uvToWidget(const QPointF& uv) const;
+    qint64 triangleAt(const QPointF& point) const;
 };
 
 } // namespace nova::ui
