@@ -3,6 +3,7 @@ project(NovaPainter LANGUAGES CXX)
 option(NOVA_BUILD_TESTS "Build Nova Painter core tests" ON)
 option(NOVA_WITH_XATLAS "Enable xatlas automatic UV unwrapping (downloads xatlas at configure time)" OFF)
 option(NOVA_WITH_ASSIMP "Enable Assimp mesh-to-UV import adapter (requires xatlas)" OFF)
+option(NOVA_WITH_QT_UV_EDITOR "Build the Qt 6 UV editor widget" OFF)
 
 add_library(nova_uv_core src/uv/uv_mesh.cpp)
 target_include_directories(nova_uv_core PUBLIC
@@ -37,6 +38,16 @@ if(NOVA_WITH_ASSIMP)
         message(FATAL_ERROR "Assimp was found, but no supported CMake target was exported")
     endif()
     target_compile_definitions(nova_uv_core PUBLIC NOVA_WITH_ASSIMP=1)
+endif()
+
+if(NOVA_WITH_QT_UV_EDITOR)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    set_target_properties(nova_uv_core PROPERTIES AUTOMOC ON)
+    target_sources(nova_uv_core PRIVATE
+        src/ui/uv_editor_widget.cpp
+        src/ui/uv_editor_widget.h)
+    target_link_libraries(nova_uv_core PUBLIC Qt6::Widgets)
+    target_compile_definitions(nova_uv_core PUBLIC NOVA_WITH_QT_UV_EDITOR=1)
 endif()
 
 if(MSVC)
