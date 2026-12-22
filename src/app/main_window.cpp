@@ -13,7 +13,7 @@
 #include <QToolBar>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QWidget>
+#include <QWidget>\n#include <QVersionNumber>
 
 namespace {
 QLabel *sectionTitle(const QString &text, QWidget *parent)
