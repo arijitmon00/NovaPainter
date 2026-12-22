@@ -22,8 +22,10 @@ Implemented source modules:
 This is not yet a complete Substance Painter replacement. Texture layers,
 brush painting, PBR material editing, baking, texture export, project
 serialization, and the full production application shell remain future work.
-The Qt/Vulkan/Assimp/xatlas configuration must pass CI and be tested on a
-Windows machine with the required SDKs before it should be treated as verified.
+The current desktop workspace is an early UI shell: layer/tool controls are visual placeholders
+and are not yet wired to the material and painting cores. The Qt/Vulkan/Assimp/xatlas
+configuration must pass CI and be tested on a Windows machine with the required SDKs
+before it should be treated as verified.
 
 ## Technology
 
