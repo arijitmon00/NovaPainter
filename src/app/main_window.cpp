@@ -1,5 +1,5 @@
 #include "main_window.h"
-#include "viewport_placeholder.h"
+#include "viewport_placeholder.h"\n#include "../render/vulkan_viewport.h"
 
 #include <QAction>
 #include <QComboBox>
@@ -54,7 +54,10 @@ MainWindow::MainWindow(QWidget *parent)
     buildToolBar();
     buildDockPanels();
 
-    statusBar()->showMessage("Ready  |  UI prototype — renderer not connected", 0);
+    statusBar()->showMessage(
+        m_vulkanReady
+            ? "Vulkan viewport active — render-pass clear test; mesh rendering pending"
+            : "Vulkan unavailable — showing fallback viewport", 0);
 }
 
 void MainWindow::buildMenus()
