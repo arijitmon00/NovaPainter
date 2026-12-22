@@ -57,7 +57,9 @@ if(NOVA_WITH_QT_UV_EDITOR OR NOVA_WITH_VULKAN_VIEWPORT)
     set_target_properties(nova_uv_core PROPERTIES AUTOMOC ON)
     target_sources(nova_uv_core PRIVATE
         src/ui/uv_editor_widget.cpp
-        src/ui/uv_editor_widget.h)
+        src/ui/uv_editor_widget.h
+        src/ui/main_window.cpp
+        src/ui/main_window.h)
     target_link_libraries(nova_uv_core PUBLIC Qt6::Gui Qt6::Widgets)
     target_compile_definitions(nova_uv_core PUBLIC NOVA_WITH_QT_UV_EDITOR=1)
 endif()
