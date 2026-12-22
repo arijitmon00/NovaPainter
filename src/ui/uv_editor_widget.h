@@ -1,0 +1,41 @@
+#pragma once
+
+#include <QWidget>
+#include <QPointF>
+#include <QRectF>
+#include <QVector>
+#include <cstdint>
+
+namespace nova::ui {
+
+struct UvEditorMesh {
+    QVector<QPointF> uvs;
+    QVector<std::uint32_t> indices;
+};
+
+class UvEditorWidget final : public QWidget {
+    Q_OBJECT
+public:
+    explicit UvEditorWidget(QWidget* parent = nullptr);
+    void setMesh(UvEditorMesh mesh);
+    void clearMesh();
+    void fitToView();
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+
+private:
+    UvEditorMesh mesh_;
+    double zoom_{1.0};
+    QPointF pan_{};
+    QPoint last_mouse_{};
+    bool panning_{false};
+    QRectF uvCanvasRect() const;
+    QPointF uvToWidget(const QPointF& uv) const;
+};
+
+} // namespace nova::ui
