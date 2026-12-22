@@ -10,6 +10,8 @@
 #include <QVector4D>
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <QDebug>
 #include <cmath>
 #include <cstring>
 #include <limits>
