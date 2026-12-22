@@ -3,6 +3,11 @@
 #include <QFile>
 #include <QMouseEvent>
 #include <QWheelEvent>
+#include <QMutexLocker>
+#include "../import/model_loader.h"
+#include <algorithm>
+#include <cstring>
+#include <iterator>
 
 #include <array>
 #include <cstdint>
@@ -12,7 +17,7 @@
 #endif
 
 namespace {
-struct PushConstants { float camera[4]; };
+struct PushConstants { float camera[4]; float pan[2]; float padding[2]; };
 
 VkShaderModule loadShader(VkDevice device, const QString &path)
 {
@@ -34,6 +39,42 @@ VkShaderModule loadShader(VkDevice device, const QString &path)
         return VK_NULL_HANDLE;
     return module;
 }
+}
+
+
+void VulkanViewport::setModel(const nova::import::ModelData& model)
+{
+    if (model.vertices.empty() || model.indices.empty()) return;
+    float lo[3], hi[3];
+    for (int a=0; a<3; ++a) lo[a]=hi[a]=model.vertices.front().position[a];
+    for (const auto& v : model.vertices) for (int a=0; a<3; ++a) {
+        lo[a]=std::min(lo[a],v.position[a]); hi[a]=std::max(hi[a],v.position[a]);
+    }
+    const float center[3]={(lo[0]+hi[0])*0.5f,(lo[1]+hi[1])*0.5f,(lo[2]+hi[2])*0.5f};
+    const float extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});
+    const float scale=extent>1.0e-6f?2.0f/extent:1.0f;
+    std::vector<float> packed;
+    packed.reserve(model.vertices.size()*8);
+    for (const auto& v : model.vertices) {
+        packed.push_back((v.position[0]-center[0])*scale);
+        packed.push_back((v.position[1]-center[1])*scale);
+        packed.push_back((v.position[2]-center[2])*scale);
+        packed.insert(packed.end(),std::begin(v.normal),std::end(v.normal));
+        packed.insert(packed.end(),std::begin(v.uv),std::end(v.uv));
+    }
+    {
+        QMutexLocker lock(&m_modelMutex);
+        m_vertices=std::move(packed); m_indices=model.indices; ++m_modelRevision;
+    }
+    requestUpdate();
+}
+
+bool VulkanViewport::copyModel(std::vector<float>& vertices,std::vector<std::uint32_t>& indices,
+                               std::uint64_t& revision) const
+{
+    QMutexLocker lock(&m_modelMutex);
+    vertices=m_vertices; indices=m_indices; revision=m_modelRevision;
+    return !vertices.empty() && !indices.empty();
 }
 
 VulkanViewport::VulkanViewport()
@@ -115,6 +156,8 @@ void VulkanViewportRenderer::releaseSwapChainResources()
 void VulkanViewportRenderer::releaseResources()
 {
     destroyPipeline();
+    destroyBuffer(m_vertexBuffer,m_vertexMemory);
+    destroyBuffer(m_indexBuffer,m_indexMemory);
 }
 
 bool VulkanViewportRenderer::createPipeline()
@@ -159,8 +202,18 @@ bool VulkanViewportRenderer::createPipeline()
     stages[1].module = fragment;
     stages[1].pName = "main";
 
+
+    VkVertexInputBindingDescription binding{0, sizeof(float)*8, VK_VERTEX_INPUT_RATE_VERTEX};
+    VkVertexInputAttributeDescription attrs[3]{
+        {0,0,VK_FORMAT_R32G32B32_SFLOAT,0},
+        {1,0,VK_FORMAT_R32G32B32_SFLOAT,sizeof(float)*3},
+        {2,0,VK_FORMAT_R32G32_SFLOAT,sizeof(float)*6}};
     VkPipelineVertexInputStateCreateInfo vertexInput{};
     vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    vertexInput.vertexBindingDescriptionCount=1;
+    vertexInput.pVertexBindingDescriptions=&binding;
+    vertexInput.vertexAttributeDescriptionCount=3;
+    vertexInput.pVertexAttributeDescriptions=attrs;
 
     VkPipelineInputAssemblyStateCreateInfo assembly{};
     assembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
@@ -236,6 +289,59 @@ bool VulkanViewportRenderer::createPipeline()
     return true;
 }
 
+
+bool VulkanViewportRenderer::createBuffer(VkBufferUsageFlags usage,VkDeviceSize size,
+                                          VkBuffer& buffer,VkDeviceMemory& memory)
+{
+    if (!size) return false;
+    VkBufferCreateInfo ci{}; ci.sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    ci.size=size; ci.usage=usage; ci.sharingMode=VK_SHARING_MODE_EXCLUSIVE;
+    const VkDevice d=m_window->device();
+    if (vkCreateBuffer(d,&ci,nullptr,&buffer)!=VK_SUCCESS) return false;
+    VkMemoryRequirements req{}; vkGetBufferMemoryRequirements(d,buffer,&req);
+    VkMemoryAllocateInfo ai{}; ai.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    ai.allocationSize=req.size; ai.memoryTypeIndex=m_window->hostVisibleMemoryIndex();
+    if (vkAllocateMemory(d,&ai,nullptr,&memory)!=VK_SUCCESS) {
+        vkDestroyBuffer(d,buffer,nullptr); buffer=VK_NULL_HANDLE; return false;
+    }
+    if (vkBindBufferMemory(d,buffer,memory,0)!=VK_SUCCESS) {
+        vkFreeMemory(d,memory,nullptr); vkDestroyBuffer(d,buffer,nullptr);
+        memory=VK_NULL_HANDLE; buffer=VK_NULL_HANDLE; return false;
+    }
+    return true;
+}
+
+void VulkanViewportRenderer::destroyBuffer(VkBuffer& buffer,VkDeviceMemory& memory)
+{
+    if (!m_window || !m_window->device()) return;
+    const VkDevice d=m_window->device();
+    if (buffer) vkDestroyBuffer(d,buffer,nullptr);
+    if (memory) vkFreeMemory(d,memory,nullptr);
+    buffer=VK_NULL_HANDLE; memory=VK_NULL_HANDLE;
+}
+
+void VulkanViewportRenderer::updateModelBuffers()
+{
+    std::vector<float> vertices; std::vector<std::uint32_t> indices; std::uint64_t revision=0;
+    if (!m_window->copyModel(vertices,indices,revision) || revision==m_uploadedRevision) return;
+    vkDeviceWaitIdle(m_window->device());
+    destroyBuffer(m_vertexBuffer,m_vertexMemory); destroyBuffer(m_indexBuffer,m_indexMemory);
+    m_indexCount=0;
+    const VkDeviceSize vb=vertices.size()*sizeof(float), ib=indices.size()*sizeof(std::uint32_t);
+    if (!createBuffer(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,vb,m_vertexBuffer,m_vertexMemory) ||
+        !createBuffer(VK_BUFFER_USAGE_INDEX_BUFFER_BIT,ib,m_indexBuffer,m_indexMemory)) {
+        destroyBuffer(m_vertexBuffer,m_vertexMemory); destroyBuffer(m_indexBuffer,m_indexMemory); return;
+    }
+    void* p=nullptr;
+    if (vkMapMemory(m_window->device(),m_vertexMemory,0,vb,0,&p)!=VK_SUCCESS) return;
+    std::memcpy(p,vertices.data(),static_cast<size_t>(vb));
+    vkUnmapMemory(m_window->device(),m_vertexMemory);
+    if (vkMapMemory(m_window->device(),m_indexMemory,0,ib,0,&p)!=VK_SUCCESS) return;
+    std::memcpy(p,indices.data(),static_cast<size_t>(ib));
+    vkUnmapMemory(m_window->device(),m_indexMemory);
+    m_indexCount=static_cast<std::uint32_t>(indices.size()); m_uploadedRevision=revision;
+}
+
 void VulkanViewportRenderer::destroyPipeline()
 {
     if (!m_window || !m_window->device())
@@ -254,6 +360,7 @@ void VulkanViewportRenderer::destroyPipeline()
 
 void VulkanViewportRenderer::startNextFrame()
 {
+    updateModelBuffers();
     const QSize size = m_window->swapChainImageSize();
     VkClearValue clearValues[2]{};
     clearValues[0].color.float32[0] = 0.075f;
@@ -293,11 +400,17 @@ void VulkanViewportRenderer::startNextFrame()
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
 
         const float aspect = float(size.width()) / float(size.height());
-        const PushConstants constants{{m_window->yaw(), m_window->pitch(), m_window->zoom(), aspect}};
+        const PushConstants constants{{m_window->yaw(), m_window->pitch(), m_window->zoom(), aspect},
+                                      {m_window->panX(),m_window->panY()},{0.0f,0.0f}};
         vkCmdPushConstants(commandBuffer, m_pipelineLayout,
                            VK_SHADER_STAGE_VERTEX_BIT, 0,
                            sizeof(PushConstants), &constants);
-        vkCmdDraw(commandBuffer, 36, 1, 0, 0);
+        if (m_vertexBuffer && m_indexBuffer && m_indexCount) {
+            const VkDeviceSize offset=0;
+            vkCmdBindVertexBuffers(commandBuffer,0,1,&m_vertexBuffer,&offset);
+            vkCmdBindIndexBuffer(commandBuffer,m_indexBuffer,0,VK_INDEX_TYPE_UINT32);
+            vkCmdDrawIndexed(commandBuffer,m_indexCount,1,0,0,0);
+        }
     }
 
     vkCmdEndRenderPass(commandBuffer);
