@@ -20,6 +20,8 @@ public:
     float yaw() const noexcept { return m_yaw; }
     float pitch() const noexcept { return m_pitch; }
     float zoom() const noexcept { return m_zoom; }
+    float panX() const noexcept { return m_panX; }
+    float panY() const noexcept { return m_panY; }
 
 protected:
     QVulkanWindowRenderer *createRenderer() override;
@@ -33,6 +35,8 @@ private:
     float m_yaw = 0.65f;
     float m_pitch = -0.42f;
     float m_zoom = 1.0f;
+    float m_panX = 0.0f;
+    float m_panY = 0.0f;
     mutable QMutex m_modelMutex;
     std::vector<float> m_vertices;
     std::vector<std::uint32_t> m_indices;
