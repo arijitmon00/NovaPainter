@@ -1,0 +1,45 @@
+#include "paint_canvas.h"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+namespace nova::painting {
+namespace {
+bool finite(float v){return std::isfinite(v);}
+bool valid_color(PaintColor c){return finite(c.r)&&finite(c.g)&&finite(c.b)&&finite(c.a)&&c.r>=0&&c.r<=1&&c.g>=0&&c.g<=1&&c.b>=0&&c.b<=1&&c.a>=0&&c.a<=1;}
+}
+bool PaintCanvas::valid() const noexcept {
+ if(width==0||height==0||static_cast<std::uint64_t>(width)*height>std::numeric_limits<std::size_t>::max()/4U)return false;
+ return rgba.size()==static_cast<std::size_t>(width)*height*4U&&std::all_of(rgba.begin(),rgba.end(),[](float v){return finite(v)&&v>=0&&v<=1;});
+}
+PaintResult apply_dab(PaintCanvas& canvas,const BrushDab& dab,PaintColor color){
+ PaintResult result;
+ if(!canvas.valid()){result.error="Canvas must be a valid RGBA float image.";return result;}
+ if(!valid_color(color)||!finite(dab.x)||!finite(dab.y)||!finite(dab.radius)||dab.radius<=0||!finite(dab.opacity)||dab.opacity<0||dab.opacity>1||!finite(dab.flow)||dab.flow<0||dab.flow>1||!finite(dab.hardness)||dab.hardness<0||dab.hardness>1){result.error="Dab and color values are invalid.";return result;}
+ const float r=dab.radius, inner=r*dab.hardness;
+ const int min_x=std::max(0,static_cast<int>(std::floor(dab.x-r)));
+ const int min_y=std::max(0,static_cast<int>(std::floor(dab.y-r)));
+ const int max_x=std::min(static_cast<int>(canvas.width)-1,static_cast<int>(std::ceil(dab.x+r)));
+ const int max_y=std::min(static_cast<int>(canvas.height)-1,static_cast<int>(std::ceil(dab.y+r)));
+ if(min_x>max_x||min_y>max_y){result.success=true;return result;}
+ for(int y=min_y;y<=max_y;++y)for(int x=min_x;x<=max_x;++x){
+  const float dx=(static_cast<float>(x)+0.5F)-dab.x,dy=(static_cast<float>(y)+0.5F)-dab.y;
+  const float distance=std::sqrt(dx*dx+dy*dy);
+  if(distance>=r)continue;
+  float falloff=1.0F;
+  if(distance>inner&&r>inner){const float t=(distance-inner)/(r-inner);falloff=1.0F-t*t*(3.0F-2.0F*t);}
+  const float sa=std::clamp(dab.opacity*dab.flow*color.a*falloff,0.0F,1.0F);
+  if(sa<=0)continue;
+  const std::size_t i=(static_cast<std::size_t>(y)*canvas.width+static_cast<std::size_t>(x))*4U;
+  const float da=canvas.rgba[i+3],out_a=sa+da*(1-sa);
+  if(out_a>0){canvas.rgba[i]=(color.r*sa+canvas.rgba[i]*da*(1-sa))/out_a;canvas.rgba[i+1]=(color.g*sa+canvas.rgba[i+1]*da*(1-sa))/out_a;canvas.rgba[i+2]=(color.b*sa+canvas.rgba[i+2]*da*(1-sa))/out_a;}
+  canvas.rgba[i+3]=out_a;++result.pixels_touched;
+ }
+ result.success=true;return result;
+}
+PaintResult apply_stroke(PaintCanvas& canvas,const std::vector<BrushDab>& dabs,PaintColor color){
+ PaintResult total;
+ if(!canvas.valid()){total.error="Canvas must be a valid RGBA float image.";return total;}
+ for(const auto& dab:dabs){auto part=apply_dab(canvas,dab,color);if(!part.success){total.error=part.error;return total;}total.pixels_touched+=part.pixels_touched;}
+ total.success=true;return total;
+}
+} // namespace nova::painting
