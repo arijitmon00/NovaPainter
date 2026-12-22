@@ -1,5 +1,7 @@
 #pragma once
 #include <QMainWindow>
+#include <QPointF>
+#include <QVector>
 #include "../painting/paint_canvas.h"
 #include "../material/material_stack.h"
 #include <vector>
@@ -40,6 +42,7 @@ private:
     void createMenusAndToolbars();
     void openModel();
     void addPaintLayer();
+    void selectLayer(QTreeWidgetItem* current);
     void applyPaintStroke(const QVector<QPointF>& points);
     void refreshPaintPreview();
     void appendLog(const QString& message);
