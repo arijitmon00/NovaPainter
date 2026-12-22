@@ -16,6 +16,7 @@ Implemented source modules:
   CPU face picking, and synchronized face selection between the 3D and UV views.
 - A small preview application with Open Model and Fit View commands.\n- A renderer-independent PBR material layer core with channel images, visibility, opacity, grayscale masks, Normal/Multiply/Add/Screen blend modes, layer reorder/removal, and per-channel CPU compositing.
 - A renderer-independent brush stroke sampler with pressure/tilt interpolation, spacing continuity, and a configurable dab limit.
+- A CPU RGBA paint canvas reference rasterizer with hard/soft brush falloff and alpha compositing.
 - CMake build options and GitHub Actions workflows.
 
 This is not yet a complete Substance Painter replacement. Texture layers,
