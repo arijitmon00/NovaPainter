@@ -2,6 +2,7 @@
 #include "../render/vulkan_viewport.h"
 #include "viewport_placeholder.h"
 
+#include <QAction>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
