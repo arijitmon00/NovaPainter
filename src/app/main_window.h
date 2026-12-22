@@ -6,6 +6,8 @@
 #include "../import/model_loader.h"
 #endif
 
+class VulkanViewport;
+
 class MainWindow final : public QMainWindow
 {
     Q_OBJECT
@@ -22,6 +24,7 @@ private:
     QWidget *makeLayerPanel();
 
     QVulkanInstance m_vulkanInstance;
+    VulkanViewport *m_viewport = nullptr;
     bool m_vulkanReady = false;
 #ifdef NOVA_WITH_MODEL_IMPORT
     nova::import::ModelData m_loadedModel;
