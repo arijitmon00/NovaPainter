@@ -14,7 +14,7 @@ Implemented source modules:
 - Qt 6 UV canvas with zoom, pan, triangle picking, and selection highlighting.
 - Optional Qt Vulkan 3D viewport with indexed mesh drawing, orbit/pan/zoom,
   CPU face picking, and synchronized face selection between the 3D and UV views.
-- A small preview application with Open Model and Fit View commands.
+- A small preview application with Open Model and Fit View commands.\n- A renderer-independent PBR material layer core with channel images, visibility, opacity, grayscale masks, Normal/Multiply/Add/Screen blend modes, layer reorder/removal, and per-channel CPU compositing.
 - CMake build options and GitHub Actions workflows.
 
 This is not yet a complete Substance Painter replacement. Texture layers,
