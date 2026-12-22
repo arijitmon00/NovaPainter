@@ -137,11 +137,22 @@ void MainWindow::buildToolBar()
         slider->setValue(value);
         slider->setFixedWidth(width);
         bar->addWidget(slider);
+        return slider;
     };
     addControl("Size", 256, 50, 100);
     addControl("Flow", 100, 100, 80);
     addControl("Opacity", 100, 100, 80);
-    addControl("Roughness", 100, 50, 80);
+    auto *metallic = addControl("Metal", 100, 0, 70);
+    auto *roughness = addControl("Roughness", 100, 50, 80);
+    if (m_viewport) {
+        auto updateMaterial = [this, metallic, roughness]() {
+            m_viewport->setMaterial(float(metallic->value()) / 100.0f,
+                                    float(roughness->value()) / 100.0f);
+        };
+        connect(metallic, &QSlider::valueChanged, this, [updateMaterial](int) { updateMaterial(); });
+        connect(roughness, &QSlider::valueChanged, this, [updateMaterial](int) { updateMaterial(); });
+        updateMaterial();
+    }
 }
 
 void MainWindow::buildDockPanels()
