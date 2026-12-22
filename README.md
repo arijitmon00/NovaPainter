@@ -19,14 +19,11 @@ Implemented source modules:
 - A CPU RGBA paint canvas reference rasterizer with hard/soft brush falloff and alpha compositing.
 - CMake build options and GitHub Actions workflows.
 
-This is not yet a complete Substance Painter replacement. Texture layers,
-brush painting, PBR material editing, baking, texture export, project
-serialization, and the full production application shell remain future work.
-The desktop workspace now includes functional CPU painting in the UV editor and a basic
-paint-layer list. The 3D viewport still does not sample the painted texture; layer masks,
-blend controls, undo/redo, persistence and full PBR editing are not yet wired. The Qt/Vulkan/Assimp/xatlas
-configuration must pass CI and be tested on a Windows machine with the required SDKs
-before it should be treated as verified.
+This is not yet a complete Substance Painter replacement. CPU painting is currently
+performed in the 2D UV editor; the 3D viewport does not yet sample the painted texture.
+Layer masks, blend controls, undo/redo, persistence, texture export, baking, and full
+PBR editing remain future work. The Qt/Vulkan/Assimp/xatlas configuration must pass CI
+and be tested on Windows with the required SDKs before it should be treated as verified.
 
 ## Technology
 
