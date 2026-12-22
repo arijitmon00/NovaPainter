@@ -43,15 +43,15 @@ endif()
 
 if(NOVA_BUILD_APP)
     set(CMAKE_AUTOMOC ON)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Widgets)\n    find_package(Vulkan REQUIRED)
     add_executable(nova_painter
         src/app/main.cpp
         src/app/main_window.h
         src/app/main_window.cpp
         src/app/viewport_placeholder.h
-        src/app/viewport_placeholder.cpp)
+        src/app/viewport_placeholder.cpp\n        src/render/vulkan_viewport.h\n        src/render/vulkan_viewport.cpp)
     target_compile_features(nova_painter PRIVATE cxx_std_20)
-    target_link_libraries(nova_painter PRIVATE Qt6::Widgets)
+    target_link_libraries(nova_painter PRIVATE Qt6::Gui Qt6::Widgets Vulkan::Vulkan)
 endif()
 
 if(MSVC)
