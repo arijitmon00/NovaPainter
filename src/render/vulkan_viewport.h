@@ -23,6 +23,8 @@ public:
     float zoom() const noexcept { return m_zoom; }
     float panX() const noexcept { return m_panX; }
     float panY() const noexcept { return m_panY; }
+    float metallic() const noexcept { return m_metallic; }
+    float roughness() const noexcept { return m_roughness; }
 
 protected:
     QVulkanWindowRenderer *createRenderer() override;
