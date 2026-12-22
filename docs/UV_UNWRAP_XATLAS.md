@@ -1,41 +1,37 @@
-# Automatic UV Unwrapping — Phase 4.2
+# Automatic UV Unwrapping — xatlas
 
-## xatlas adapter
+## Adapter
 
-The files src/uv/xatlas_unwrap.h and src/uv/xatlas_unwrap.cpp add an optional xatlas unwrap adapter.
+The files src/uv/xatlas_unwrap.h and src/uv/xatlas_unwrap.cpp provide an
+optional xatlas adapter. It accepts a contiguous 3D position array and
+triangle index array, and returns:
+- Normalized UV coordinates.
+- Source vertex mapping for vertices split at UV seams.
+- A generated triangle index buffer referencing the UV vertex stream.
+- Atlas width, height, and chart count.
 
-Inputs:
-- Contiguous 3D position array.
-- Triangle index array (three 32-bit indices per triangle).
-- Atlas resolution, pixel padding, optional texel density, and chart rotation.
+The xatlas source is pinned to upstream commit
+f700c7790aaa030e794b52ba7791a05c085faf0c. Upstream provides the implementation
+as source/xatlas/xatlas.cpp and source/xatlas/xatlas.h rather than a top-level
+CMake project, so Nova Painter compiles that source into its own static target.
 
-Outputs:
-- UV coordinates normalized to 0–1.
-- Source-position index (xref) for each generated UV vertex. xatlas can split vertices at chart seams.
-- New triangle index array referencing generated UV vertices.
-- Atlas dimensions and chart count.
-
-## Enable xatlas
-
-The default build does not download dependencies. Enable xatlas with:
+## Enable
 
     cmake -S . -B build -DNOVA_WITH_XATLAS=ON -DNOVA_BUILD_TESTS=ON
     cmake --build build --config Release
     ctest --test-dir build -C Release --output-on-failure
 
-CMake FetchContent retrieves xatlas from its upstream Git repository and therefore requires network access. For reproducible release builds, replace the tracking master branch with a reviewed immutable commit SHA before shipping.
+The first configure requires network access to download the pinned xatlas
+revision. The default build remains dependency-free. When xatlas is enabled,
+the suite also builds tests/xatlas_unwrap_tests.cpp. These checks use explicit
+failure handling and remain active in Release builds.
 
 ## Current limitations
 
-- One indexed triangle mesh per unwrap call.
-- No Assimp scene conversion or material handling yet.
-- Generated UVs are not yet connected to UvMesh, Qt, Vulkan, or project serialization.
-- The adapter is optional; the dependency-free UV core remains the default.
-- xatlas mode has not yet been compiled or runtime-tested in this repository.
-
-## Next
-
-1. Pin xatlas to a reviewed commit and add CI coverage with NOVA_WITH_XATLAS=ON.
-2. Add tests for seam vertex duplication, index validity, invalid input, and UV bounds.
-3. Connect Assimp mesh import and persist the generated UV channel.
-4. Add UV editor controls and undo/redo.
+- The low-level adapter accepts one indexed mesh per call.
+- Assimp scene import combines meshes and invokes the adapter once so the
+  whole scene shares a single packed atlas.
+- Generated UVs are not yet connected to painting, baking, texture export,
+  project serialization, or a production material system.
+- The optional target and its tests must pass the configured build before
+  release use.
