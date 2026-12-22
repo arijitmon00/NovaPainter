@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <climits>
 
 namespace nova::painting {
 namespace {
@@ -30,7 +31,7 @@ PaintResult rasterize(PaintCanvas& canvas,const BrushDab& dab,PaintColor color){
 }
 }
 bool PaintCanvas::valid() const noexcept {
- if(width==0||height==0||static_cast<std::uint64_t>(width)*height>std::numeric_limits<std::size_t>::max()/4U)return false;
+ if(width==0||height==0||width>static_cast<std::uint32_t>(INT_MAX)||height>static_cast<std::uint32_t>(INT_MAX)||static_cast<std::uint64_t>(width)*height>std::numeric_limits<std::size_t>::max()/4U)return false;
  return rgba.size()==static_cast<std::size_t>(width)*height*4U&&std::all_of(rgba.begin(),rgba.end(),[](float v){return finite(v)&&v>=0&&v<=1;});
 }
 PaintResult apply_dab(PaintCanvas& canvas,const BrushDab& dab,PaintColor color){
