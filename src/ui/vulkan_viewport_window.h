@@ -19,7 +19,7 @@ public:
     bool meshForRevision(std::uint64_t lastRevision, ViewportMeshData& output) const;
     std::int64_t selectedTriangle() const;
     void setSelectedTriangle(std::int64_t triangle);
-    QMatrix4x4 viewProjectionMatrix() const;
+    QMatrix4x4 viewProjectionMatrix();
     void fitToView();
 
 signals:
