@@ -60,17 +60,17 @@ VulkanViewportRenderer::~VulkanViewportRenderer()
 
 void VulkanViewportRenderer::initResources()
 {
-    createPipeline();
 }
 
 void VulkanViewportRenderer::initSwapChainResources()
 {
-    // The default render pass and framebuffer are owned by QVulkanWindow.
+    // The default render pass is valid once the swapchain has been created.
+    createPipeline();
 }
 
 void VulkanViewportRenderer::releaseSwapChainResources()
 {
-    // No swapchain-specific objects are retained by this renderer.
+    destroyPipeline();
 }
 
 void VulkanViewportRenderer::releaseResources()
