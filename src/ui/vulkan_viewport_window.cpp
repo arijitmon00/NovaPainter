@@ -456,7 +456,7 @@ QVector3D VulkanViewportWindow::cameraPosition() const {
                                horizontal * std::cos(yaw));
 }
 
-QMatrix4x4 VulkanViewportWindow::viewProjectionMatrix() const {
+QMatrix4x4 VulkanViewportWindow::viewProjectionMatrix() {
     QMatrix4x4 view;
     view.lookAt(cameraPosition(), target_, QVector3D(0.0F, 1.0F, 0.0F));
     QMatrix4x4 projection;
