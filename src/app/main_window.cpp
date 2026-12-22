@@ -1,5 +1,6 @@
 #include "main_window.h"
 #include "../render/vulkan_viewport.h"
+#include "../texture/texture_image.h"
 #include "viewport_placeholder.h"
 
 #include <QAction>
@@ -103,6 +104,24 @@ void MainWindow::buildMenus()
                         .arg(m_loadedModel.mesh_count), 12000);
             });
 #endif
+            QAction *baseColor = menu->addAction("Import Base Color Texture...");
+            connect(baseColor, &QAction::triggered, this, [this]() {
+                const QString path = QFileDialog::getOpenFileName(
+                    this, "Import Base Color Texture", QString(),
+                    "Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp);;All Files (*)");
+                if (path.isEmpty()) return;
+                const auto loaded = nova::texture::loadTextureImage(path, 8192);
+                if (!loaded.success) {
+                    statusBar()->showMessage(QString("Texture import failed: %1").arg(loaded.error), 8000);
+                    return;
+                }
+                m_baseColorTexture = loaded.texture;
+                statusBar()->showMessage(
+                    QString("Base Color image decoded: %1 (%2 × %3, RGBA8). GPU viewport sampling is not connected yet.")
+                        .arg(QFileInfo(path).fileName())
+                        .arg(m_baseColorTexture.width)
+                        .arg(m_baseColorTexture.height), 12000);
+            });
             menu->addAction("Open Project");
             menu->addSeparator();
             menu->addAction("Save");
