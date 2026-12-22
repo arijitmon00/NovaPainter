@@ -6,8 +6,10 @@ layout(push_constant) uniform ViewData {
     vec4 camera;
     vec2 pan;
     vec2 padding;
+    vec4 material;
 } viewData;
-layout(location=0) out vec3 surfaceColor;
+layout(location=0) out vec3 worldNormal;
+layout(location=1) out vec2 uv;
 void main()
 {
     float yaw=viewData.camera.x, pitch=viewData.camera.y;
@@ -18,9 +20,10 @@ void main()
     vec3 p=vec3(ry.x,cp*ry.y-sp*ry.z,sp*ry.y+cp*ry.z);
     float depth=p.z+4.5;
     float focal=1.8*zoom;
-    gl_Position=vec4((p.x*focal)/ (depth*aspect)+viewData.pan.x,
+    gl_Position=vec4((p.x*focal)/(depth*aspect)+viewData.pan.x,
                      (-p.y*focal)/depth+viewData.pan.y,depth/8.0,1.0);
-    vec3 n=normalize(inNormal);
-    float light=0.35+0.65*max(dot(normalize(n+vec3(0.35,0.65,0.7)),normalize(vec3(0.35,0.65,0.7))),0.0);
-    surfaceColor=vec3(0.58,0.68,0.78)*light;
+    vec3 n=vec3(cy*inNormal.x+sy*inNormal.z,inNormal.y,
+                -sy*inNormal.x+cy*inNormal.z);
+    worldNormal=vec3(n.x,cp*n.y-sp*n.z,sp*n.y+cp*n.z);
+    uv=inUv;
 }
