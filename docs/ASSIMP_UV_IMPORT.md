@@ -1,32 +1,62 @@
 # Assimp import → automatic UV generation
 
-This phase adds an optional adapter for converting one Assimp `aiMesh` into xatlas input and returning the generated UV vertex stream.
+This optional adapter converts one Assimp aiMesh into xatlas input and returns
+a generated UV vertex stream.
 
 ## Enable
 
-Install an Assimp package that exports a CMake config package, then configure:
+Install Assimp with a CMake config package (for example, through vcpkg), then
+configure from a Visual Studio Developer PowerShell:
 
-```powershell
-cmake -S . -B build -DNOVA_WITH_XATLAS=ON -DNOVA_WITH_ASSIMP=ON -DNOVA_BUILD_TESTS=ON
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
-```
+    cmake -S . -B build -DNOVA_WITH_XATLAS=ON -DNOVA_WITH_ASSIMP=ON -DNOVA_BUILD_TESTS=ON
+    cmake --build build --config Release
+    ctest --test-dir build -C Release --output-on-failure
 
-The xatlas dependency is fetched by CMake; Assimp is found from the local package installation. The default build remains dependency-free.
+xatlas is fetched by CMake. Assimp is found from the local package installation.
+The default build keeps both dependencies disabled.
+
+## C++ usage
+
+Load the model with Assimp and request triangulation:
+
+    Assimp::Importer importer;
+    const aiScene* scene = importer.ReadFile(
+        modelPath,
+        aiProcess_Triangulate | aiProcess_JoinIdenticalVertices);
+
+    if (!scene || scene->mNumMeshes == 0) {
+        // Report importer.GetErrorString() to the UI/log.
+        return;
+    }
+
+    const aiMesh& source = *scene->mMeshes[0];
+    auto result = nova::import::generate_uvs_for_assimp_mesh(source);
+
+    if (!result.success) {
+        // Report result.error to the UI/log.
+        return;
+    }
+
+The returned positions and indices describe the generated UV mesh. The UV
+array stores (u, v) pairs, and source_vertex_indices maps each generated UV
+vertex back to its original Assimp vertex. For every generated vertex i,
+copy per-vertex attributes from source_vertex_indices[i] (including normals,
+tangents, colors, and skin weights) before building the render mesh.
 
 ## Adapter contract
 
-`generate_uvs_for_assimp_mesh(const aiMesh&, options)`:
 - Requires a mesh with positions and triangle faces.
-- For non-triangle faces, returns an error. The Assimp importer should use `aiProcess_Triangulate`.
-- Returns a new vertex stream because xatlas may duplicate vertices at chart seams.
-- `source_vertex_indices[i]` maps each generated UV vertex back to its original Assimp vertex.
-- `indices` references the generated UV vertex stream, not the original Assimp vertex stream.
+- Rejects non-triangle faces; request aiProcess_Triangulate from Assimp.
+- xatlas may duplicate vertices at chart seams, so the returned index buffer
+  references the generated vertex stream, not the original Assimp stream.
+- The adapter does not modify the source aiMesh.
 
-## Integration note
+## Scope and verification
 
-Do not replace the original Assimp mesh vertex/index buffers with the returned UV stream without also remapping every per-vertex attribute. Normals, tangents, colors, skin weights, and other attributes must be copied using `source_vertex_indices`. This adapter intentionally does not modify the source mesh or handle materials, scene nodes, skinning, or animation.
-
-## Verification status
-
-The adapter and build option are source changes only. Compilation and runtime tests with Assimp + xatlas must be run on a machine with those dependencies available.
+- Supports one aiMesh per call; complete scene traversal is not yet included.
+- Materials, node transforms, skinning, and animation are not transferred.
+- Generated UVs are not yet connected to the Qt UV editor, Vulkan renderer,
+  project serialization, or undo/redo.
+- The optional Assimp + xatlas configuration has not yet been compiled or
+  runtime-tested. Run the commands above on a machine with the dependencies
+  installed before treating this integration as verified.
