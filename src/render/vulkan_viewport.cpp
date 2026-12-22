@@ -1,7 +1,8 @@
 #include "vulkan_viewport.h"
 
 #include <QFile>
-#include <QMouseEvent>\n#include <QWheelEvent>
+#include <QMouseEvent>
+#include <QWheelEvent>
 
 #include <array>
 #include <cstdint>
@@ -11,9 +12,7 @@
 #endif
 
 namespace {
-struct PushConstants {
-    float angle;
-};
+struct PushConstants { float camera[4]; };
 
 VkShaderModule loadShader(VkDevice device, const QString &path)
 {
@@ -46,6 +45,46 @@ VulkanViewport::VulkanViewport()
 QVulkanWindowRenderer *VulkanViewport::createRenderer()
 {
     return new VulkanViewportRenderer(this);
+}
+
+void VulkanViewport::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton || event->button() == Qt::RightButton) {
+        m_dragging = true;
+        m_lastMouse = event->position().toPoint();
+        event->accept();
+        return;
+    }
+    QVulkanWindow::mousePressEvent(event);
+}
+
+void VulkanViewport::mouseMoveEvent(QMouseEvent *event)
+{
+    if (m_dragging && event->buttons() != Qt::NoButton) {
+        const QPoint current = event->position().toPoint();
+        const QPoint delta = current - m_lastMouse;
+        m_lastMouse = current;
+        if (event->buttons() & Qt::RightButton) {
+            m_panX += float(delta.x()) * 0.003f / m_zoom;
+            m_panY -= float(delta.y()) * 0.003f / m_zoom;
+        } else {
+            m_yaw += float(delta.x()) * 0.008f;
+            m_pitch = qBound(-1.45f, m_pitch + float(delta.y()) * 0.008f, 1.45f);
+        }
+        requestUpdate();
+        event->accept();
+        return;
+    }
+    m_dragging = false;
+    QVulkanWindow::mouseMoveEvent(event);
+}
+
+void VulkanViewport::wheelEvent(QWheelEvent *event)
+{
+    const float steps = float(event->angleDelta().y()) / 120.0f;
+    m_zoom = qBound(0.35f, m_zoom * (1.0f + steps * 0.12f), 3.5f);
+    requestUpdate();
+    event->accept();
 }
 
 VulkanViewportRenderer::VulkanViewportRenderer(VulkanViewport *window)
@@ -145,8 +184,8 @@ bool VulkanViewportRenderer::createPipeline()
 
     VkPipelineDepthStencilStateCreateInfo depth{};
     depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-    depth.depthTestEnable = VK_FALSE;
-    depth.depthWriteEnable = VK_FALSE;
+    depth.depthTestEnable = VK_TRUE;
+    depth.depthWriteEnable = VK_TRUE;
     depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
 
     VkPipelineColorBlendAttachmentState blendAttachment{};
@@ -253,8 +292,8 @@ void VulkanViewportRenderer::startNextFrame()
         vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
 
-        m_angle += 0.008f;
-        const PushConstants constants{m_angle};
+        const float aspect = float(size.width()) / float(size.height());
+        const PushConstants constants{{m_window->yaw(), m_window->pitch(), m_window->zoom(), aspect}};
         vkCmdPushConstants(commandBuffer, m_pipelineLayout,
                            VK_SHADER_STAGE_VERTEX_BIT, 0,
                            sizeof(PushConstants), &constants);
