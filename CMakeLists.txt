@@ -21,9 +21,11 @@ if(NOVA_WITH_XATLAS)
     # Upstream xatlas currently has no top-level CMakeLists.txt. Populate its
     # source tree and build the documented standalone xatlas.cpp implementation.
     FetchContent_MakeAvailable(xatlas)
+    find_package(Threads REQUIRED)
     add_library(nova_xatlas STATIC ${xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp)
     target_include_directories(nova_xatlas PUBLIC ${xatlas_SOURCE_DIR}/source/xatlas)
     target_compile_features(nova_xatlas PUBLIC cxx_std_11)
+    target_link_libraries(nova_xatlas PUBLIC Threads::Threads)
     set_target_properties(nova_xatlas PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_sources(nova_uv_core PRIVATE src/uv/xatlas_unwrap.cpp)
     target_link_libraries(nova_uv_core PUBLIC nova_xatlas)
