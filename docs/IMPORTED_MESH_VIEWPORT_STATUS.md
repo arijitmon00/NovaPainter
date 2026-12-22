@@ -23,3 +23,8 @@ The desktop app now has a source-level path from Assimp model import to Vulkan i
 Configure the desktop application with `NOVA_BUILD_APP=ON` and `NOVA_WITH_MODEL_IMPORT=ON`, with Qt 6.5+, Vulkan SDK (including `glslc`), and an Assimp CMake package installed. The app target then exposes **File > Import 3D Model...** for OBJ and FBX.
 
 This document records source implementation only. It does not certify successful compilation or execution.
+
+## Material preview controls (initial stage)
+
+The toolbar now exposes **Metal** and **Roughness** sliders. They update viewport push constants and drive a simple direct-light shader response using imported mesh normals. This is a preview aid, not a complete physically based renderer: there is no image-based lighting, tone mapping, texture sampling, calibrated energy conservation, or material asset system yet. The UV attribute is passed to the fragment shader but is not currently used to sample a texture.
+
