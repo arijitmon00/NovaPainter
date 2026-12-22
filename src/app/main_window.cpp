@@ -53,6 +53,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_vulkanInstance.setApiVersion(QVersionNumber(1, 3, 0));
     if (m_vulkanInstance.create()) {
         auto *viewport = new VulkanViewport;
+        m_viewport = viewport;
         viewport->setVulkanInstance(&m_vulkanInstance);
         setCentralWidget(QWidget::createWindowContainer(viewport, this));
         m_vulkanReady = true;
@@ -93,8 +94,9 @@ void MainWindow::buildMenus()
                     return;
                 }
                 m_loadedModel = loaded.model;
+                if (m_viewport) m_viewport->setModel(m_loadedModel);
                 statusBar()->showMessage(
-                    QString("Imported %1: %2 vertices, %3 triangles across %4 meshes. GPU display integration pending.")
+                    QString("Imported %1: %2 vertices, %3 triangles across %4 meshes. Mesh sent to Vulkan viewport.")
                         .arg(QFileInfo(path).fileName())
                         .arg(m_loadedModel.vertices.size())
                         .arg(m_loadedModel.indices.size() / 3)
